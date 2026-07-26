@@ -18,3 +18,11 @@
 {"aspect": "globalTags", "entity_urn": "urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)", "mode": "dry-run", "outcome": "previewed", "timestamp": "2026-07-19T17:47:41.319905+00:00"}
 {"aspect": "globalTags", "entity_urn": "urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)", "mode": "dry-run", "outcome": "previewed", "timestamp": "2026-07-19T17:47:41.319905+00:00"}
 {"aspect": "globalTags", "entity_urn": "urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)", "mode": "dry-run", "outcome": "previewed", "timestamp": "2026-07-19T17:47:41.319905+00:00"}
+{"aspect": "globalTags", "entity_urn": "urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)", "mode": "dry-run", "outcome": "previewed", "timestamp": "2026-07-26T02:12:52.208128+00:00"}
+{"aspect": "globalTags", "entity_urn": "urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)", "mode": "dry-run", "outcome": "previewed", "timestamp": "2026-07-26T02:12:52.208128+00:00"}
+{"aspect": "globalTags", "entity_urn": "urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)", "mode": "dry-run", "outcome": "previewed", "timestamp": "2026-07-26T02:12:52.208128+00:00"}
+{"aspect": "globalTags", "entity_urn": "urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)", "mode": "dry-run", "outcome": "previewed", "timestamp": "2026-07-26T02:12:52.208128+00:00"}
+{"aspect": "globalTags", "entity_urn": "urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)", "mode": "dry-run", "outcome": "previewed", "timestamp": "2026-07-26T02:13:05.551608+00:00"}
+{"aspect": "globalTags", "entity_urn": "urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)", "mode": "dry-run", "outcome": "previewed", "timestamp": "2026-07-26T02:13:05.551608+00:00"}
+{"aspect": "globalTags", "entity_urn": "urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)", "mode": "dry-run", "outcome": "previewed", "timestamp": "2026-07-26T02:13:05.551608+00:00"}
+{"aspect": "globalTags", "entity_urn": "urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)", "mode": "dry-run", "outcome": "previewed", "timestamp": "2026-07-26T02:13:05.551608+00:00"}
