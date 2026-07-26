@@ -17,3 +17,4 @@
 - Added severity-colored CLI finding output.
 - Added an offline SVG fallback for the HTML lineage graph so reports render without internet access, plus a responsive single-column layout on narrow screens.
 - Fixed lineage node labels for two-part URNs (e.g. `mlFeature`, `mlFeatureTable`), which previously showed the raw URN.
+- Fixed the live-DataHub integration failure: fall back to the relationships API when the server 404s `/openapi/v3/lineage/scroll` (older quickstart GMS builds), and stop retrying deterministic 4xx responses.

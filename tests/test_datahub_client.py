@@ -1,7 +1,10 @@
 """Tests for DataHub lineage traversal behavior."""
 
 from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import Any
+
+from requests.exceptions import HTTPError
 
 from app.datahub_client import DataHubClient, DataHubSettings
 
@@ -126,6 +129,41 @@ def test_get_lineage_uses_scroll_pagination_and_breadth_limit() -> None:
     assert [edge["urn"] for edge in edges] == ["raw", "features", "audit"]
     assert [call["count"] for call in client.graph.calls] == [3, 1]
     assert client.graph.calls[0]["destination_urns"] == ["model"]
+
+
+class FakeScrollUnsupportedGraph:
+    """Mock graph whose scroll endpoint 404s, like older quickstart GMS builds."""
+
+    def __init__(self) -> None:
+        self.scroll_calls = 0
+        self.related_calls = 0
+
+    def scroll_lineage(self, **kwargs: Any) -> None:
+        del kwargs
+        self.scroll_calls += 1
+        raise HTTPError(
+            "404 Client Error", response=SimpleNamespace(status_code=404)
+        )
+
+    def get_related_entities(self, entity_urn, relationship_types, direction):
+        del entity_urn, relationship_types, direction
+        self.related_calls += 1
+        return [FakeRelated("raw")]
+
+
+def test_get_lineage_falls_back_when_server_lacks_scroll_endpoint() -> None:
+    client = object.__new__(DataHubClient)
+    client.settings = DataHubSettings(gms_host="http://example", retry_attempts=3)
+    client.graph = FakeScrollUnsupportedGraph()
+
+    first = client.get_lineage("model", "upstream", max_breadth=10)
+    second = client.get_lineage("model", "downstream", max_breadth=10)
+
+    assert [edge["urn"] for edge in first] == ["raw"]
+    assert [edge["urn"] for edge in second] == ["raw"]
+    # The 404 is deterministic: probed once without retries, then remembered.
+    assert client.graph.scroll_calls == 1
+    assert client.graph.related_calls == 2
 
 
 def test_describe_entity_fetches_all_aspects_in_one_graph_call() -> None:

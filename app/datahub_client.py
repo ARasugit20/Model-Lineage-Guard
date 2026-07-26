@@ -25,6 +25,7 @@ from datahub.metadata.schema_classes import (
 )
 from datahub.sdk.main_client import DataHubClient as AgentDataHubClient
 from datahub_agent_context import DataHubContext
+from requests.exceptions import HTTPError
 
 Direction = Literal["upstream", "downstream"]
 T = TypeVar("T")
@@ -51,6 +52,10 @@ class DataHubSettings:
 
 class DataHubClient:
     """Read DataHub metadata through Agent Context Kit with SDK graph fallbacks."""
+
+    # None until probed; False when the server 404s the scroll endpoint
+    # (e.g. docker quickstart GMS builds that predate /openapi/v3/lineage/scroll).
+    _scroll_endpoint_supported: bool | None = None
 
     def __init__(self, settings: DataHubSettings | None = None) -> None:
         self.settings = settings or DataHubSettings.from_env()
@@ -97,8 +102,20 @@ class DataHubClient:
         """Return direct lineage edges around an entity."""
         if max_breadth <= 0:
             return []
-        if hasattr(self.graph, "scroll_lineage"):
-            return self._get_lineage_with_scroll(urn, direction, max_breadth=max_breadth)
+        if self._scroll_endpoint_supported is not False and hasattr(self.graph, "scroll_lineage"):
+            try:
+                edges = self._get_lineage_with_scroll(urn, direction, max_breadth=max_breadth)
+            except HTTPError as exc:
+                if exc.response is None or exc.response.status_code != 404:
+                    raise
+                self._scroll_endpoint_supported = False
+                LOGGER.warning(
+                    "DataHub server does not serve the lineage scroll endpoint; "
+                    "falling back to the relationships API"
+                )
+            else:
+                self._scroll_endpoint_supported = True
+                return edges
 
         relationship_direction = (
             RelationshipDirection.INCOMING
@@ -328,6 +345,12 @@ class DataHubClient:
         for attempt in range(self.settings.retry_attempts):
             try:
                 return func(*args, **kwargs)
+            except HTTPError as exc:
+                # 4xx responses are deterministic; retrying only adds latency.
+                response = exc.response
+                if response is not None and 400 <= response.status_code < 500:
+                    raise
+                last_error = exc
             except Exception as exc:
                 last_error = exc
                 if attempt + 1 >= self.settings.retry_attempts:
