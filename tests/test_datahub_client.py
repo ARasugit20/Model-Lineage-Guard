@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any
 
+from datahub.configuration.common import OperationalError
 from requests.exceptions import HTTPError
 
 from app.datahub_client import DataHubClient, DataHubSettings
@@ -134,16 +135,15 @@ def test_get_lineage_uses_scroll_pagination_and_breadth_limit() -> None:
 class FakeScrollUnsupportedGraph:
     """Mock graph whose scroll endpoint 404s, like older quickstart GMS builds."""
 
-    def __init__(self) -> None:
+    def __init__(self, error: Exception) -> None:
+        self.error = error
         self.scroll_calls = 0
         self.related_calls = 0
 
     def scroll_lineage(self, **kwargs: Any) -> None:
         del kwargs
         self.scroll_calls += 1
-        raise HTTPError(
-            "404 Client Error", response=SimpleNamespace(status_code=404)
-        )
+        raise self.error
 
     def get_related_entities(self, entity_urn, relationship_types, direction):
         del entity_urn, relationship_types, direction
@@ -151,10 +151,10 @@ class FakeScrollUnsupportedGraph:
         return [FakeRelated("raw")]
 
 
-def test_get_lineage_falls_back_when_server_lacks_scroll_endpoint() -> None:
+def _assert_falls_back_after_single_probe(error: Exception) -> None:
     client = object.__new__(DataHubClient)
     client.settings = DataHubSettings(gms_host="http://example", retry_attempts=3)
-    client.graph = FakeScrollUnsupportedGraph()
+    client.graph = FakeScrollUnsupportedGraph(error)
 
     first = client.get_lineage("model", "upstream", max_breadth=10)
     second = client.get_lineage("model", "downstream", max_breadth=10)
@@ -164,6 +164,22 @@ def test_get_lineage_falls_back_when_server_lacks_scroll_endpoint() -> None:
     # The 404 is deterministic: probed once without retries, then remembered.
     assert client.graph.scroll_calls == 1
     assert client.graph.related_calls == 2
+
+
+def test_get_lineage_falls_back_on_raw_http_404() -> None:
+    _assert_falls_back_after_single_probe(
+        HTTPError("404 Client Error", response=SimpleNamespace(status_code=404))
+    )
+
+
+def test_get_lineage_falls_back_on_wrapped_operational_404() -> None:
+    # The SDK wraps restli HTTP errors: OperationalError(msg, {'status': 404, ...}).
+    _assert_falls_back_after_single_probe(
+        OperationalError(
+            "Unable to get metadata from DataHub",
+            {"status": 404, "error": "Not Found", "path": "/openapi/v3/lineage/scroll"},
+        )
+    )
 
 
 def test_describe_entity_fetches_all_aspects_in_one_graph_call() -> None:

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal, TypeVar
 
+from datahub.configuration.common import OperationalError
 from datahub.ingestion.graph.client import DatahubClientConfig, DataHubGraph
 from datahub.ingestion.graph.openapi import RelationshipDirection
 from datahub.metadata.schema_classes import (
@@ -30,6 +31,21 @@ from requests.exceptions import HTTPError
 Direction = Literal["upstream", "downstream"]
 T = TypeVar("T")
 LOGGER = logging.getLogger(__name__)
+
+
+def _http_status(exc: Exception) -> int | None:
+    """Extract an HTTP status code from SDK exceptions, which arrive either as
+    raw requests HTTPErrors or wrapped in DataHub's OperationalError."""
+    if isinstance(exc, HTTPError):
+        return exc.response.status_code if exc.response is not None else None
+    if isinstance(exc, OperationalError):
+        status = exc.info.get("status")
+        if isinstance(status, int):
+            return status
+        cause = exc.__cause__
+        if isinstance(cause, HTTPError) and cause.response is not None:
+            return cause.response.status_code
+    return None
 
 
 @dataclass(frozen=True)
@@ -105,8 +121,8 @@ class DataHubClient:
         if self._scroll_endpoint_supported is not False and hasattr(self.graph, "scroll_lineage"):
             try:
                 edges = self._get_lineage_with_scroll(urn, direction, max_breadth=max_breadth)
-            except HTTPError as exc:
-                if exc.response is None or exc.response.status_code != 404:
+            except (HTTPError, OperationalError) as exc:
+                if _http_status(exc) != 404:
                     raise
                 self._scroll_endpoint_supported = False
                 LOGGER.warning(
@@ -345,13 +361,11 @@ class DataHubClient:
         for attempt in range(self.settings.retry_attempts):
             try:
                 return func(*args, **kwargs)
-            except HTTPError as exc:
-                # 4xx responses are deterministic; retrying only adds latency.
-                response = exc.response
-                if response is not None and 400 <= response.status_code < 500:
-                    raise
-                last_error = exc
             except Exception as exc:
+                # 4xx responses are deterministic; retrying only adds latency.
+                status = _http_status(exc)
+                if status is not None and 400 <= status < 500:
+                    raise
                 last_error = exc
                 if attempt + 1 >= self.settings.retry_attempts:
                     break
