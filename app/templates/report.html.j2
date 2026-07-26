@@ -31,6 +31,11 @@
         grid-template-columns: minmax(0, 1.2fr) minmax(360px, 0.8fr);
         min-height: 100vh;
       }
+      @media (max-width: 900px) {
+        main { grid-template-columns: minmax(0, 1fr); }
+        .graph-pane { border-right: none; border-bottom: 1px solid var(--line); }
+        #lineage-graph { height: 60vh; min-height: 360px; }
+      }
       .graph-pane {
         padding: 28px;
         border-right: 1px solid var(--line);
@@ -120,6 +125,12 @@
         background: var(--panel);
         color: var(--muted);
       }
+      .offline-note {
+        margin-top: 8px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      #lineage-graph svg { width: 100%; height: 100%; display: block; }
     </style>
   </head>
   <body>
@@ -202,17 +213,143 @@
     <script>
       const graph = {{ graph_json | safe }};
       const container = document.getElementById("lineage-graph");
-      const data = {
-        nodes: new vis.DataSet(graph.nodes),
-        edges: new vis.DataSet(graph.edges)
-      };
-      const options = {
-        layout: { improvedLayout: true },
-        physics: { stabilization: true, barnesHut: { springLength: 180 } },
-        edges: { color: "#64748b", smooth: { type: "dynamic" } },
-        interaction: { hover: true, tooltipDelay: 120 }
-      };
-      new vis.Network(container, data, options);
+      if (typeof vis !== "undefined") {
+        const data = {
+          nodes: new vis.DataSet(graph.nodes),
+          edges: new vis.DataSet(graph.edges)
+        };
+        const options = {
+          layout: { improvedLayout: true },
+          physics: { stabilization: true, barnesHut: { springLength: 180 } },
+          edges: { color: "#64748b", smooth: { type: "dynamic" } },
+          interaction: { hover: true, tooltipDelay: 120 }
+        };
+        new vis.Network(container, data, options);
+      } else {
+        // vis-network CDN unavailable (offline demo): render a static
+        // layered SVG so the lineage graph never shows up blank.
+        renderStaticGraph(graph, container);
+        const note = document.createElement("p");
+        note.className = "offline-note";
+        note.textContent =
+          "Static layered view (offline mode - interactive graph library unavailable).";
+        container.insertAdjacentElement("afterend", note);
+      }
+
+      function renderStaticGraph(graph, container) {
+        const SVG_NS = "http://www.w3.org/2000/svg";
+        const incoming = new Map();
+        const outgoing = new Map();
+        for (const edge of graph.edges) {
+          if (!outgoing.has(edge.from)) outgoing.set(edge.from, []);
+          if (!incoming.has(edge.to)) incoming.set(edge.to, []);
+          outgoing.get(edge.from).push(edge.to);
+          incoming.get(edge.to).push(edge.from);
+        }
+
+        // Column per node: negative = upstream of target, positive = downstream.
+        const column = new Map([[graph.target, 0]]);
+        const queue = [graph.target];
+        while (queue.length) {
+          const urn = queue.shift();
+          const depth = column.get(urn);
+          for (const upstream of incoming.get(urn) || []) {
+            if (!column.has(upstream) && depth <= 0) {
+              column.set(upstream, depth - 1);
+              queue.push(upstream);
+            }
+          }
+          for (const downstream of outgoing.get(urn) || []) {
+            if (!column.has(downstream) && depth >= 0) {
+              column.set(downstream, depth + 1);
+              queue.push(downstream);
+            }
+          }
+        }
+        for (const node of graph.nodes) {
+          if (!column.has(node.id)) column.set(node.id, 0);
+        }
+
+        const columns = [...new Set([...column.values()])].sort((a, b) => a - b);
+        const rowIndex = new Map();
+        const rowCounts = new Map();
+        for (const node of graph.nodes) {
+          const col = column.get(node.id);
+          const row = rowCounts.get(col) || 0;
+          rowIndex.set(node.id, row);
+          rowCounts.set(col, row + 1);
+        }
+
+        const colWidth = 220;
+        const rowHeight = 90;
+        const nodeW = 170;
+        const nodeH = 44;
+        const maxRows = Math.max(1, ...rowCounts.values());
+        const width = Math.max(columns.length * colWidth + 40, 400);
+        const height = Math.max(maxRows * rowHeight + 60, 400);
+
+        const position = (id) => {
+          const colOrder = columns.indexOf(column.get(id));
+          const rowsInCol = rowCounts.get(column.get(id));
+          const yOffset = (maxRows - rowsInCol) * rowHeight / 2;
+          return {
+            x: 20 + colOrder * colWidth + nodeW / 2,
+            y: 40 + yOffset + rowIndex.get(id) * rowHeight + nodeH / 2
+          };
+        };
+
+        const svg = document.createElementNS(SVG_NS, "svg");
+        svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+        svg.innerHTML =
+          '<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" ' +
+          'markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
+          '<path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/></marker></defs>';
+
+        for (const edge of graph.edges) {
+          const from = position(edge.from);
+          const to = position(edge.to);
+          const line = document.createElementNS(SVG_NS, "line");
+          line.setAttribute("x1", from.x + nodeW / 2 - 4);
+          line.setAttribute("y1", from.y);
+          line.setAttribute("x2", to.x - nodeW / 2 + 2);
+          line.setAttribute("y2", to.y);
+          line.setAttribute("stroke", "#64748b");
+          line.setAttribute("stroke-width", "1.5");
+          line.setAttribute("marker-end", "url(#arrow)");
+          svg.appendChild(line);
+        }
+
+        for (const node of graph.nodes) {
+          const { x, y } = position(node.id);
+          const group = document.createElementNS(SVG_NS, "g");
+          const rect = document.createElementNS(SVG_NS, "rect");
+          rect.setAttribute("x", x - nodeW / 2);
+          rect.setAttribute("y", y - nodeH / 2);
+          rect.setAttribute("width", nodeW);
+          rect.setAttribute("height", nodeH);
+          rect.setAttribute("rx", node.id === graph.target ? 4 : 22);
+          rect.setAttribute("fill", node.color.background);
+          rect.setAttribute("stroke", node.color.border);
+          rect.setAttribute("stroke-width", node.id === graph.target ? 3 : 1);
+          group.appendChild(rect);
+
+          const label = document.createElementNS(SVG_NS, "text");
+          label.setAttribute("x", x);
+          label.setAttribute("y", y + 4);
+          label.setAttribute("text-anchor", "middle");
+          label.setAttribute("fill", "#f8fafc");
+          label.setAttribute("font-size", "13");
+          label.textContent =
+            node.label.length > 22 ? node.label.slice(0, 21) + "…" : node.label;
+          group.appendChild(label);
+
+          const tooltip = document.createElementNS(SVG_NS, "title");
+          tooltip.textContent = node.title.replace(/<br\s*\/?>(?=.)/g, "\n").replace(/<[^>]*>/g, "");
+          group.appendChild(tooltip);
+          svg.appendChild(group);
+        }
+        container.replaceChildren(svg);
+      }
       const severityFilter = document.getElementById("severity-filter");
       const checkFilter = document.getElementById("check-filter");
       const findings = [...document.querySelectorAll(".finding")];

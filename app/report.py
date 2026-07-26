@@ -10,11 +10,6 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from app.findings import Finding, RiskReport, Severity
 
 
-def render_report(report: RiskReport) -> str:
-    """Render a placeholder textual report until Phase 3 adds templates."""
-    return f"Model Lineage Guard report for {report.target_urn}"
-
-
 def render_json(report: RiskReport, out_dir: Path) -> Path:
     """Write a machine-readable JSON risk report."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -154,7 +149,7 @@ def _build_graph_payload(report: RiskReport, lineage_graph: dict[str, Any]) -> d
         _node_payload(urn, urn == target, findings_by_entity.get(urn, []))
         for urn in sorted(node_urns)
     ]
-    return {"nodes": nodes, "edges": edges}
+    return {"nodes": nodes, "edges": edges, "target": target}
 
 
 def _node_payload(urn: str, target: bool, findings: list[Finding]) -> dict[str, Any]:
@@ -186,6 +181,14 @@ def _highest_severity(findings: list[Finding]) -> str:
 
 
 def _short_label(urn: str) -> str:
-    if "," in urn:
-        return urn.rstrip(")").split(",")[-2]
+    """Best-effort human-readable label for a DataHub URN."""
+    if "(" in urn and urn.endswith(")"):
+        inner = urn[urn.index("(") + 1 : -1]
+        parts = [part for part in inner.split(",") if part]
+        if parts and parts[0].startswith("urn:li:dataPlatform:"):
+            parts = parts[1:]
+        if len(parts) > 1 and parts[-1].isupper():
+            parts = parts[:-1]
+        if parts:
+            return ".".join(parts)
     return urn.rsplit(":", maxsplit=1)[-1]
