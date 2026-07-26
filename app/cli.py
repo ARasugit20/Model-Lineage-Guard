@@ -12,7 +12,7 @@ from app import __version__
 from app.checks import run_checks
 from app.datahub_client import DataHubClient
 from app.demo_context import demo_scan_context
-from app.findings import RiskReport
+from app.findings import SEVERITY_RANK, RiskReport, Severity
 from app.report import render_html, render_json, render_markdown
 from app.writeback import apply as apply_writeback
 from app.writeback import (
@@ -37,6 +37,18 @@ class WriteBackMode(StrEnum):
     OFF = "off"
     DRY_RUN = "dry-run"
     APPLY = "apply"
+
+
+# Exit code used when --fail-on finds qualifying findings, distinct from
+# usage errors (2 is Click's usage-error code, so use 3).
+FAIL_ON_EXIT_CODE = 3
+
+_SEVERITY_COLORS: dict[Severity, str] = {
+    Severity.CRITICAL: typer.colors.RED,
+    Severity.HIGH: typer.colors.BRIGHT_RED,
+    Severity.MEDIUM: typer.colors.YELLOW,
+    Severity.LOW: typer.colors.CYAN,
+}
 
 
 def _version_callback(value: bool) -> None:
@@ -86,6 +98,13 @@ def scan(
         int,
         typer.Option("--max-breadth", help="Maximum lineage edges per node to scan."),
     ] = 100,
+    fail_on: Annotated[
+        Severity | None,
+        typer.Option(
+            "--fail-on",
+            help="Exit with a non-zero status if any finding is at or above this severity.",
+        ),
+    ] = None,
 ) -> None:
     """Scan one DataHub entity for lineage risks."""
     _validate_urn(urn)
@@ -96,13 +115,14 @@ def scan(
         upstream_depth=max_depth,
         max_breadth=max_breadth,
     )
-    _complete_scan(
+    report = _complete_scan(
         client=client,
         context=context,
         out=out,
         write_back=write_back,
         confirm=confirm,
     )
+    _enforce_fail_on([report], fail_on)
 
 
 @app.command("scan-all")
@@ -131,6 +151,13 @@ def scan_all(
         int,
         typer.Option("--max-downstream", help="Maximum discovered ML models to scan."),
     ] = 50,
+    fail_on: Annotated[
+        Severity | None,
+        typer.Option(
+            "--fail-on",
+            help="Exit with a non-zero status if any finding is at or above this severity.",
+        ),
+    ] = None,
 ) -> None:
     """Scan all DataHub ML models visible to the configured client."""
     client = DataHubClient()
@@ -146,6 +173,7 @@ def scan_all(
             "Increase --max-downstream to scan more."
         )
         models = models[:max_downstream]
+    reports = []
     for model in models:
         typer.echo(f"  {model}")
         model_out = out / _safe_dir_name(model)
@@ -155,13 +183,16 @@ def scan_all(
             upstream_depth=max_depth,
             max_breadth=max_breadth,
         )
-        _complete_scan(
-            client=client,
-            context=context,
-            out=model_out,
-            write_back=write_back,
-            confirm=confirm,
+        reports.append(
+            _complete_scan(
+                client=client,
+                context=context,
+                out=model_out,
+                write_back=write_back,
+                confirm=confirm,
+            )
         )
+    _enforce_fail_on(reports, fail_on)
 
 
 @app.command("demo-report")
@@ -174,18 +205,26 @@ def demo_report(
         WriteBackMode,
         typer.Option("--write-back", help="Demo write-back mode: off or dry-run."),
     ] = WriteBackMode.DRY_RUN,
+    fail_on: Annotated[
+        Severity | None,
+        typer.Option(
+            "--fail-on",
+            help="Exit with a non-zero status if any finding is at or above this severity.",
+        ),
+    ] = None,
 ) -> None:
     """Generate report artifacts from the built-in seeded demo context."""
     if write_back == WriteBackMode.APPLY:
         raise typer.BadParameter("demo-report does not apply write-back to DataHub.")
     context = demo_scan_context()
-    _complete_scan(
+    report = _complete_scan(
         client=None,
         context=context,
         out=out,
         write_back=write_back,
         confirm=False,
     )
+    _enforce_fail_on([report], fail_on)
 
 
 def _complete_scan(
@@ -243,7 +282,11 @@ def _complete_scan(
     typer.echo(f"Downstream edges: {len(lineage.get('downstream', []))}")
     typer.echo(f"Findings: {len(findings)}")
     for finding in findings:
-        typer.echo(f"  [{finding.severity}] {finding.title} ({finding.check_name})")
+        typer.secho(
+            f"  [{finding.severity}] {finding.title} ({finding.check_name})",
+            fg=_SEVERITY_COLORS[finding.severity],
+            bold=finding.severity == Severity.CRITICAL,
+        )
     typer.echo(f"JSON report: {json_path}")
     typer.echo(f"HTML report: {html_path}")
     typer.echo(f"PR comment: {markdown_path}")
@@ -260,6 +303,27 @@ def _complete_scan(
         for entity_urn in emitted:
             typer.echo(f"  emitted: {entity_urn}")
     return report
+
+
+def _enforce_fail_on(reports: list[RiskReport], fail_on: Severity | None) -> None:
+    """Exit non-zero when any finding meets or exceeds the --fail-on severity."""
+    if fail_on is None:
+        return
+    threshold = SEVERITY_RANK[fail_on]
+    gating = [
+        finding
+        for report in reports
+        for finding in report.findings
+        if SEVERITY_RANK[finding.severity] >= threshold
+    ]
+    if gating:
+        typer.secho(
+            f"Failing: {len(gating)} finding(s) at or above '{fail_on}' severity "
+            f"(exit code {FAIL_ON_EXIT_CODE}).",
+            fg=typer.colors.RED,
+            bold=True,
+        )
+        raise typer.Exit(FAIL_ON_EXIT_CODE)
 
 
 def _safe_dir_name(urn: str) -> str:

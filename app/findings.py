@@ -16,6 +16,14 @@ class Severity(StrEnum):
     CRITICAL = "critical"
 
 
+SEVERITY_RANK: dict[Severity, int] = {
+    Severity.LOW: 0,
+    Severity.MEDIUM: 1,
+    Severity.HIGH: 2,
+    Severity.CRITICAL: 3,
+}
+
+
 @dataclass(frozen=True)
 class Finding:
     """A single risk signal discovered in a lineage scan."""

@@ -12,7 +12,16 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install model-lineage-guard
-      - run: mlguard scan "${{ vars.DATAHUB_TARGET_URN }}" --out out/mlguard --write-back dry-run
+      # --fail-on high turns the scan into a real PR gate: the job fails
+      # (exit code 3) when any high or critical lineage risk is found.
+      - run: >
+          mlguard scan "${{ vars.DATAHUB_TARGET_URN }}"
+          --out out/mlguard --write-back dry-run --fail-on high
         env:
           DATAHUB_GMS_HOST: ${{ vars.DATAHUB_GMS_HOST }}
           DATAHUB_TOKEN: ${{ secrets.DATAHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mlguard-report
+          path: out/mlguard

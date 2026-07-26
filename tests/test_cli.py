@@ -62,3 +62,29 @@ def test_scan_all_caps_model_scans_before_loading_context(monkeypatch, tmp_path)
     assert result.exit_code == 0
     assert "Warning: scan-all found 3 model(s); scanning first 2" in result.output
     assert scanned == ["model-a", "model-b"]
+
+
+def test_demo_report_fail_on_high_exits_with_gate_code(tmp_path) -> None:
+    result = CliRunner().invoke(
+        app,
+        ["demo-report", "--out", str(tmp_path), "--fail-on", "high"],
+    )
+
+    assert result.exit_code == cli_module.FAIL_ON_EXIT_CODE
+    assert "at or above 'high' severity" in result.output
+
+
+def test_demo_report_without_fail_on_exits_zero(tmp_path) -> None:
+    result = CliRunner().invoke(app, ["demo-report", "--out", str(tmp_path)])
+
+    assert result.exit_code == 0
+
+
+def test_demo_report_rejects_invalid_fail_on_severity(tmp_path) -> None:
+    result = CliRunner().invoke(
+        app,
+        ["demo-report", "--out", str(tmp_path), "--fail-on", "severe"],
+    )
+
+    assert result.exit_code == 2
+    assert "severe" in result.output
