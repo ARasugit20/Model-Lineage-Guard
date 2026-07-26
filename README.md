@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/ARasugit20/Model-Lineage-Guard/actions/workflows/ci.yml/badge.svg)](https://github.com/ARasugit20/Model-Lineage-Guard/actions/workflows/ci.yml)
 
-Model Lineage Guard is a DataHub-aware CLI agent that scans ML lineage for production risks that usually hide between datasets, feature tables, models, and deployments: schema drift, PII exposure, stale upstream data, missing ownership, and feature leakage. It reads DataHub metadata, produces JSON/HTML/Markdown reports, and can write safe audit tags back to DataHub through MetadataChangeProposals.
+Model Lineage Guard is a DataHub-aware CLI agent that scans ML lineage for production risks that usually hide between datasets, feature tables, models, and deployments: schema drift, PII exposure, stale upstream data, missing ownership, feature leakage, model performance regression, and deployment config drift. It reads DataHub metadata, produces JSON/HTML/Markdown reports, and can write safe audit tags back to DataHub through MetadataChangeProposals.
 
-License: Apache-2.0. Hackathon: Build with DataHub Agent Hackathon, Agents That Do Real Work / Production ML Agents track. Current phase: Phase 3/4 build-out with reports, dry-run write-back, tests, and examples.
+License: Apache-2.0. Hackathon: Build with DataHub Agent Hackathon, Agents That Do Real Work / Production ML Agents track. Status: feature-complete — seven risk checks, JSON/HTML/Markdown reports, safe write-back with dry-run and audit trail, a `--fail-on` CI gate, and a fully offline demo path.
 
 Demo video: [DEMO VIDEO LINK]
 
@@ -74,6 +74,15 @@ Generate deterministic demo reports without connecting to DataHub:
 mlguard demo-report --out examples --write-back dry-run
 ```
 
+Gate a CI job on scan results: `--fail-on <severity>` makes any command
+exit with code 3 when a finding at or above that severity exists, so a
+pull request can be blocked on lineage risk (see
+[docs/github-action-example.yml](docs/github-action-example.yml)):
+
+```bash
+mlguard scan '<urn>' --out out/scan --write-back dry-run --fail-on high
+```
+
 Real stdout from `mlguard demo-report --out examples --write-back dry-run`:
 
 ```text
@@ -126,7 +135,7 @@ Policy lives in [config/writeback_policy.json](config/writeback_policy.json). Ed
 Every scan writes:
 
 - `report.json`: machine-readable report
-- `report.html`: static visual report with a vis-network lineage graph
+- `report.html`: static visual report with an interactive vis-network lineage graph, falling back to a built-in static SVG graph when no internet is available
 - `pr_comment.md`: GitHub PR-comment-ready Markdown summary
 
 Generated samples:
@@ -166,10 +175,9 @@ mlguard --help
 
 ## Roadmap
 
-- Phase 2 complete: DataHub client wrapper, five risk checks, mocked tests.
-- Phase 3 in progress: JSON/HTML/Markdown reporting, generated examples.
-- Phase 4 in progress: safe write-back dry-run/apply flow.
-- Next: live DataHub integration test, configuration file for check thresholds, extra governance/model-eval checks, lineage caching and pagination.
+Shipped: DataHub client wrapper, seven risk checks with mocked tests, JSON/HTML/Markdown reporting with generated examples, safe write-back dry-run/apply flow with audit logging, `--fail-on` CI gating, and an offline-capable HTML report.
+
+Next: live DataHub integration test in CI, configuration file for check thresholds, extra governance/model-eval checks, lineage caching and pagination.
 
 Out of scope: multi-tenant auth, raw warehouse connectors, and a persistent database. DataHub is the source of truth.
 

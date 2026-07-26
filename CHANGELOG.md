@@ -13,3 +13,7 @@
 - Added deterministic demo artifact generation.
 - Added `make test`, `make demo`, and `make demo-offline` targets.
 - Added generated examples and judge-facing documentation.
+- Added a `--fail-on <severity>` CI gate to `scan`, `scan-all`, and `demo-report` (exit code 3), making the GitHub Action example a real PR gate.
+- Added severity-colored CLI finding output.
+- Added an offline SVG fallback for the HTML lineage graph so reports render without internet access, plus a responsive single-column layout on narrow screens.
+- Fixed lineage node labels for two-part URNs (e.g. `mlFeature`, `mlFeatureTable`), which previously showed the raw URN.
