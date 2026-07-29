@@ -182,6 +182,49 @@ def test_get_lineage_falls_back_on_wrapped_operational_404() -> None:
     )
 
 
+def test_list_ml_models_prefers_agent_context_kit_search(monkeypatch) -> None:
+    from contextlib import nullcontext
+
+    from datahub_agent_context import mcp_tools
+
+    calls: list[dict[str, Any]] = []
+
+    def fake_search(**kwargs: Any) -> dict[str, Any]:
+        calls.append(kwargs)
+        return {"searchResults": [{"entity": {"urn": "urn:li:mlModel:(demo,credit,PROD)"}}]}
+
+    monkeypatch.setattr(mcp_tools, "search", fake_search)
+    client = object.__new__(DataHubClient)
+    client.settings = DataHubSettings(gms_host="http://example", retry_attempts=1)
+    client.context = nullcontext()
+
+    models = client.list_ml_models()
+
+    assert models == ["urn:li:mlModel:(demo,credit,PROD)"]
+    assert calls[0]["filter"] == "entity_type = mlModel"
+
+
+def test_list_ml_models_falls_back_to_graph_search(monkeypatch) -> None:
+    from datahub_agent_context import mcp_tools
+
+    def broken_search(**kwargs: Any) -> dict[str, Any]:
+        del kwargs
+        raise RuntimeError("context kit not available")
+
+    monkeypatch.setattr(mcp_tools, "search", broken_search)
+
+    class FakeSearchGraph:
+        def get_search_results(self, entity: str, start: int, count: int) -> dict[str, Any]:
+            del entity, start, count
+            return {"entities": [{"entity": "urn:li:mlModel:(demo,fallback,PROD)"}]}
+
+    client = object.__new__(DataHubClient)
+    client.settings = DataHubSettings(gms_host="http://example", retry_attempts=1)
+    client.graph = FakeSearchGraph()
+
+    assert client.list_ml_models() == ["urn:li:mlModel:(demo,fallback,PROD)"]
+
+
 def test_describe_entity_fetches_all_aspects_in_one_graph_call() -> None:
     client = object.__new__(DataHubClient)
     client.settings = DataHubSettings(gms_host="http://example", retry_attempts=1)

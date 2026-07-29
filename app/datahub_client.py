@@ -253,7 +253,15 @@ class DataHubClient:
         return [tag.tag for tag in tags.tags]
 
     def list_ml_models(self) -> list[str]:
-        """Return ML model URNs visible to the configured DataHub client."""
+        """Return ML model URNs visible to the configured DataHub client.
+
+        Prefers the Agent Context Kit search tool -- the same tool surface
+        DataHub exposes to agents over MCP -- and falls back to the graph
+        search API when that path is unavailable.
+        """
+        context_kit_models = self._list_ml_models_via_context_kit()
+        if context_kit_models is not None:
+            return context_kit_models
         models: list[str] = []
         start = 0
         count = 100
@@ -270,6 +278,42 @@ class DataHubClient:
                 break
             start += count
         return models
+
+    def _list_ml_models_via_context_kit(self) -> list[str] | None:
+        """Discover ML models through the Agent Context Kit search tool.
+
+        Returns None when the tool path is unavailable so the caller can
+        fall back to the graph search API.
+        """
+        try:
+            from datahub_agent_context import mcp_tools
+
+            urns: list[str] = []
+            page_size = 50
+            offset = 0
+            while True:
+                with self.context:
+                    result = mcp_tools.search(
+                        query="*",
+                        filter="entity_type = mlModel",
+                        num_results=page_size,
+                        offset=offset,
+                    )
+                page = [
+                    entry["entity"]["urn"]
+                    for entry in result.get("searchResults", [])
+                    if isinstance(entry, dict) and entry.get("entity", {}).get("urn")
+                ]
+                urns.extend(page)
+                if len(page) < page_size:
+                    return urns
+                offset += page_size
+        except Exception as exc:
+            LOGGER.warning(
+                "Agent Context Kit search unavailable; falling back to graph search: %s",
+                exc,
+            )
+            return None
 
     def scan_context(
         self,

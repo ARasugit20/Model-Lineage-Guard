@@ -18,3 +18,5 @@
 - Added an offline SVG fallback for the HTML lineage graph so reports render without internet access, plus a responsive single-column layout on narrow screens.
 - Fixed lineage node labels for two-part URNs (e.g. `mlFeature`, `mlFeatureTable`), which previously showed the raw URN.
 - Fixed the live-DataHub integration failure: fall back to the relationships API when the server 404s `/openapi/v3/lineage/scroll` (older quickstart GMS builds), and stop retrying deterministic 4xx responses.
+- Routed `scan-all` model discovery through the Agent Context Kit search tool (`mcp_tools.search` in a `DataHubContext`), with the graph search API as fallback.
+- Added a README report screenshot and architecture diagram, rubric-mapped judging notes, a ready-to-paste Devpost description, a timed demo-video script, and an upstream SDK issue draft.

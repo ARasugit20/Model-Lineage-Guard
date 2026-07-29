@@ -10,6 +10,24 @@ Demo video: [DEMO VIDEO LINK]
 
 Tech stack: Python 3.11+, Typer, acryl-datahub, datahub-agent-context, Jinja2, vis-network, pytest, ruff, mypy.
 
+![Model Lineage Guard HTML report: severity-colored lineage graph and risk findings](docs/assets/report.png)
+
+## How it works
+
+```mermaid
+flowchart LR
+  DataHub[(DataHub<br>context graph)] -->|SDK + Agent Context Kit| Client[DataHubClient]
+  Client --> Context[Scan context]
+  Context --> Checks[7 risk checks]
+  Checks --> Report[RiskReport]
+  Report --> HTML[report.html<br>lineage graph]
+  Report --> JSON[report.json]
+  Report --> MD[pr_comment.md]
+  Report -->|--fail-on| Gate[CI gate<br>exit 3]
+  Report --> MCP[audit-tag MCPs]
+  MCP -->|dry-run / apply --confirm| DataHub
+```
+
 ## Quickstart
 
 One-command live demo on a machine with Docker available:
@@ -188,3 +206,5 @@ Additional docs:
 - [Write-back policy](docs/writeback-policy.md)
 - [Live DataHub verification](docs/live-datahub-verification.md)
 - [Submission checklist](docs/submission-checklist.md)
+- [Judging notes](docs/judging-notes.md)
+- [Devpost description draft](docs/devpost-description.md)
