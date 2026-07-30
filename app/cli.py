@@ -9,7 +9,8 @@ import typer
 from click import ClickException
 
 from app import __version__
-from app.checks import run_checks
+from app.checks import KNOWN_CHECK_NAMES, run_checks
+from app.checks.config import CheckConfig, load_check_config
 from app.datahub_client import DataHubClient
 from app.demo_context import demo_scan_context
 from app.findings import SEVERITY_RANK, RiskReport, Severity
@@ -105,9 +106,17 @@ def scan(
             help="Exit with a non-zero status if any finding is at or above this severity.",
         ),
     ] = None,
+    check_config: Annotated[
+        Path | None,
+        typer.Option(
+            "--check-config",
+            help="JSON file disabling checks or overriding their severities.",
+        ),
+    ] = None,
 ) -> None:
     """Scan one DataHub entity for lineage risks."""
     _validate_urn(urn)
+    config = _load_check_config(check_config)
     client = DataHubClient()
     context = _load_scan_context(
         client,
@@ -121,6 +130,7 @@ def scan(
         out=out,
         write_back=write_back,
         confirm=confirm,
+        check_config=config,
     )
     _enforce_fail_on([report], fail_on)
 
@@ -158,8 +168,16 @@ def scan_all(
             help="Exit with a non-zero status if any finding is at or above this severity.",
         ),
     ] = None,
+    check_config: Annotated[
+        Path | None,
+        typer.Option(
+            "--check-config",
+            help="JSON file disabling checks or overriding their severities.",
+        ),
+    ] = None,
 ) -> None:
     """Scan all DataHub ML models visible to the configured client."""
+    config = _load_check_config(check_config)
     client = DataHubClient()
     models = client.list_ml_models()
     typer.echo(f"Connected to DataHub at {client.settings.gms_host}")
@@ -190,6 +208,7 @@ def scan_all(
                 out=model_out,
                 write_back=write_back,
                 confirm=confirm,
+                check_config=config,
             )
         )
     _enforce_fail_on(reports, fail_on)
@@ -212,10 +231,18 @@ def demo_report(
             help="Exit with a non-zero status if any finding is at or above this severity.",
         ),
     ] = None,
+    check_config: Annotated[
+        Path | None,
+        typer.Option(
+            "--check-config",
+            help="JSON file disabling checks or overriding their severities.",
+        ),
+    ] = None,
 ) -> None:
     """Generate report artifacts from the built-in seeded demo context."""
     if write_back == WriteBackMode.APPLY:
         raise typer.BadParameter("demo-report does not apply write-back to DataHub.")
+    config = _load_check_config(check_config)
     context = demo_scan_context()
     report = _complete_scan(
         client=None,
@@ -223,6 +250,7 @@ def demo_report(
         out=out,
         write_back=write_back,
         confirm=False,
+        check_config=config,
     )
     _enforce_fail_on([report], fail_on)
 
@@ -234,11 +262,12 @@ def _complete_scan(
     out: Path,
     write_back: WriteBackMode,
     confirm: bool,
+    check_config: CheckConfig | None = None,
 ) -> RiskReport:
     if write_back == WriteBackMode.APPLY and not confirm:
         raise typer.BadParameter("--write-back apply requires --confirm.")
 
-    findings = run_checks(context)
+    findings = run_checks(context, check_config)
     target_urn = str(context["target_urn"])
     lineage = context["lineage"]
     if not isinstance(lineage, dict):
@@ -324,6 +353,27 @@ def _enforce_fail_on(reports: list[RiskReport], fail_on: Severity | None) -> Non
             bold=True,
         )
         raise typer.Exit(FAIL_ON_EXIT_CODE)
+
+
+def _load_check_config(path: Path | None) -> CheckConfig | None:
+    """Load and validate --check-config before any DataHub connection is made."""
+    if path is None:
+        return None
+    try:
+        config = load_check_config(path, KNOWN_CHECK_NAMES)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--check-config") from exc
+    if not config.is_noop:
+        disabled = ", ".join(sorted(config.disabled_checks)) or "none"
+        overrides = (
+            ", ".join(
+                f"{name}={severity.value}"
+                for name, severity in sorted(config.severity_overrides.items())
+            )
+            or "none"
+        )
+        typer.echo(f"Check config: disabled=[{disabled}] severity_overrides=[{overrides}]")
+    return config
 
 
 def _safe_dir_name(urn: str) -> str:

@@ -1,0 +1,6 @@
+{
+  "disabled": ["deployment_config_drift"],
+  "severity_overrides": {
+    "missing_owner": "high"
+  }
+}

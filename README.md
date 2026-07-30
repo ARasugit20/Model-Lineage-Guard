@@ -101,6 +101,15 @@ pull request can be blocked on lineage risk (see
 mlguard scan '<urn>' --out out/scan --write-back dry-run --fail-on high
 ```
 
+Tune the check suite per deployment with `--check-config`: a JSON file
+that disables checks or overrides their severities (validated up front,
+with clear errors for unknown checks). See
+[config/checks.example.json](config/checks.example.json):
+
+```bash
+mlguard scan '<urn>' --out out/scan --check-config config/checks.example.json
+```
+
 Real stdout from `mlguard demo-report --out examples --write-back dry-run`:
 
 ```text
@@ -193,9 +202,9 @@ mlguard --help
 
 ## Roadmap
 
-Shipped: DataHub client wrapper, seven risk checks with mocked tests, JSON/HTML/Markdown reporting with generated examples, safe write-back dry-run/apply flow with audit logging, `--fail-on` CI gating, and an offline-capable HTML report.
+Shipped: DataHub client wrapper, seven risk checks with mocked tests, JSON/HTML/Markdown reporting with generated examples, safe write-back dry-run/apply flow with audit logging, `--fail-on` CI gating, a live-DataHub integration job in CI, per-deployment check configuration (`--check-config`), lineage caching with breadth limits, and an offline-capable HTML report.
 
-Next: live DataHub integration test in CI, configuration file for check thresholds, extra governance/model-eval checks, lineage caching and pagination.
+Next: extra governance/model-eval checks, per-check threshold tuning beyond severity, and a PyPI release.
 
 Out of scope: multi-tenant auth, raw warehouse connectors, and a persistent database. DataHub is the source of truth.
 

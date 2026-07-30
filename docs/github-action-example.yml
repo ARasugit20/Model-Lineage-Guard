@@ -11,7 +11,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install model-lineage-guard
+      - run: pip install "git+https://github.com/ARasugit20/Model-Lineage-Guard.git"
       # --fail-on high turns the scan into a real PR gate: the job fails
       # (exit code 3) when any high or critical lineage risk is found.
       - run: >

@@ -1,7 +1,9 @@
 """Risk checks for DataHub ML lineage scans."""
 
+from dataclasses import replace
 from typing import Any
 
+from app.checks.config import CheckConfig
 from app.checks.deployment_config_drift import DeploymentConfigDriftCheck
 from app.checks.feature_leakage_risk import FeatureLeakageRiskCheck
 from app.checks.missing_owner import MissingOwnerCheck
@@ -21,10 +23,19 @@ DEFAULT_CHECKS = (
     DeploymentConfigDriftCheck(),
 )
 
+KNOWN_CHECK_NAMES = frozenset(check.name for check in DEFAULT_CHECKS)
 
-def run_checks(context: dict[str, Any]) -> list[Finding]:
-    """Run all default risk checks against a scan context."""
+
+def run_checks(context: dict[str, Any], config: CheckConfig | None = None) -> list[Finding]:
+    """Run the risk checks against a scan context, honoring an optional config."""
+    config = config or CheckConfig()
     findings: list[Finding] = []
     for check in DEFAULT_CHECKS:
-        findings.extend(check.run(context))
+        if check.name in config.disabled_checks:
+            continue
+        override = config.severity_overrides.get(check.name)
+        for finding in check.run(context):
+            if override is not None and override != finding.severity:
+                finding = replace(finding, severity=override)
+            findings.append(finding)
     return findings
