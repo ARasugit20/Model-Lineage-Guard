@@ -34,3 +34,18 @@ jobs:
       - run: mlguard scan 'urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)' --out out/live --write-back dry-run
       - run: python scripts/validate_artifacts.py out/demo
       - run: python scripts/validate_artifacts.py out/live
+
+      # Discovery through the Agent Context Kit search tool, exercised
+      # against live DataHub rather than only mocked in unit tests.
+      - name: Discover models via Agent Context Kit
+        run: mlguard scan-all --out out/all --max-downstream 5 --write-back dry-run
+
+      # Prove the write-back loop end to end: apply the MCPs, then read the
+      # tags back off the live entities. A dry-run only proves the payload
+      # was built; this proves it landed in DataHub.
+      - name: Apply write-back to live DataHub
+        run: mlguard scan 'urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)' --out out/applied --write-back apply --confirm
+      # out/live holds the dry-run payloads for this same target, i.e. the
+      # exact tags the apply step was expected to emit.
+      - name: Verify tags are present in DataHub
+        run: python scripts/verify_writeback.py out/live

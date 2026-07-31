@@ -189,6 +189,16 @@ pytest -q
 
 Unit tests mock DataHub metadata and do not require a live DataHub instance. Live DataHub verification requires Docker and the official `datahub docker quickstart` runtime.
 
+### Write-back is verified, not just claimed
+
+CI does not stop at a dry run. On every push it boots a real DataHub,
+seeds demo lineage, discovers models through the Agent Context Kit,
+applies write-back with `--write-back apply --confirm`, and then reads
+the tags back off the live entities with
+[scripts/verify_writeback.py](scripts/verify_writeback.py). A dry run
+only proves a payload was built; this proves it landed in DataHub. If a
+tag is missing, the build fails.
+
 ## Packaging
 
 Build and install a wheel:

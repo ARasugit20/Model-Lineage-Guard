@@ -181,7 +181,7 @@ def scan_all(
     client = DataHubClient()
     models = client.list_ml_models()
     typer.echo(f"Connected to DataHub at {client.settings.gms_host}")
-    typer.echo(f"Found {len(models)} ML model(s).")
+    typer.echo(f"Discovered {len(models)} ML model(s) via {client.last_discovery_source}.")
     if max_downstream < 1:
         raise typer.BadParameter("--max-downstream must be at least 1.")
     if len(models) > max_downstream:

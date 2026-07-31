@@ -32,6 +32,7 @@ def test_scan_all_caps_model_scans_before_loading_context(monkeypatch, tmp_path)
 
     class FakeClient:
         settings = FakeSettings()
+        last_discovery_source = "Agent Context Kit"
 
         def list_ml_models(self) -> list[str]:
             return ["model-a", "model-b", "model-c"]

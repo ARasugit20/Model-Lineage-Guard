@@ -73,6 +73,9 @@ class DataHubClient:
     # (e.g. docker quickstart GMS builds that predate /openapi/v3/lineage/scroll).
     _scroll_endpoint_supported: bool | None = None
 
+    # Which API served the most recent model discovery, for CLI reporting.
+    last_discovery_source: str = "unknown"
+
     def __init__(self, settings: DataHubSettings | None = None) -> None:
         self.settings = settings or DataHubSettings.from_env()
         config = DatahubClientConfig(
@@ -257,11 +260,14 @@ class DataHubClient:
 
         Prefers the Agent Context Kit search tool -- the same tool surface
         DataHub exposes to agents over MCP -- and falls back to the graph
-        search API when that path is unavailable.
+        search API when that path is unavailable. The path actually taken is
+        recorded on `last_discovery_source` so callers can report it.
         """
         context_kit_models = self._list_ml_models_via_context_kit()
         if context_kit_models is not None:
+            self.last_discovery_source = "Agent Context Kit"
             return context_kit_models
+        self.last_discovery_source = "graph search API"
         models: list[str] = []
         start = 0
         count = 100
