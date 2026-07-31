@@ -18,6 +18,8 @@ from datahub.metadata.schema_classes import (
     DatasetPropertiesClass,
     GlobalTagsClass,
     GlossaryTermsClass,
+    MLFeaturePropertiesClass,
+    MLFeatureTablePropertiesClass,
     MLModelDeploymentPropertiesClass,
     MLModelPropertiesClass,
     OwnershipClass,
@@ -31,6 +33,13 @@ from requests.exceptions import HTTPError
 Direction = Literal["upstream", "downstream"]
 T = TypeVar("T")
 LOGGER = logging.getLogger(__name__)
+
+
+def _string_list(value: Any) -> list[str]:
+    """Return a list of non-empty strings from an aspect field."""
+    if not isinstance(value, list):
+        return []
+    return [str(item) for item in value if isinstance(item, str) and item]
 
 
 def _http_status(exc: Exception) -> int | None:
@@ -192,25 +201,53 @@ class DataHubClient:
         *,
         max_breadth: int,
     ) -> list[dict[str, Any]]:
-        """Return upstream edges read directly from the upstreamLineage aspect."""
-        aspect = self.get_upstream_lineage(urn)
+        """Return upstream edges read directly from an entity's own aspects.
+
+        ML lineage is not modeled with `upstreamLineage`: a model points at
+        its features via `mlModelProperties.mlFeatures`, a feature table via
+        `mlFeatureTableProperties.mlFeatures`, and a feature at its source
+        datasets via `mlFeatureProperties.sources`. Datasets use
+        `upstreamLineage`. Dispatch on entity type so every hop in the
+        training-data -> feature -> model path resolves without the index.
+        """
+        entity_type = urn.split(":", maxsplit=3)[2] if urn.startswith("urn:li:") else ""
+        related: list[str] = []
+        relationship = "DownstreamOf"
+
+        if entity_type == "mlModel":
+            properties = self._aspect_to_dict(
+                self._call_with_retry(self.graph.get_aspect, urn, MLModelPropertiesClass)
+            )
+            related = _string_list(properties.get("mlFeatures"))
+            related += _string_list(properties.get("trainingJobs"))
+            relationship = "Consumes"
+        elif entity_type == "mlFeatureTable":
+            properties = self._aspect_to_dict(
+                self._call_with_retry(self.graph.get_aspect, urn, MLFeatureTablePropertiesClass)
+            )
+            related = _string_list(properties.get("mlFeatures"))
+            relationship = "Contains"
+        elif entity_type == "mlFeature":
+            properties = self._aspect_to_dict(
+                self._call_with_retry(self.graph.get_aspect, urn, MLFeaturePropertiesClass)
+            )
+            related = _string_list(properties.get("sources"))
+            relationship = "DerivedFrom"
+        else:
+            for upstream in self.get_upstream_lineage(urn).get("upstreams") or []:
+                if isinstance(upstream, dict) and (upstream.get("dataset") or upstream.get("urn")):
+                    related.append(str(upstream.get("dataset") or upstream.get("urn")))
+
         edges: list[dict[str, Any]] = []
-        for upstream in aspect.get("upstreams") or []:
-            if not isinstance(upstream, dict):
-                continue
-            related_urn = upstream.get("dataset") or upstream.get("urn")
-            if not related_urn:
-                continue
+        for related_urn in related[:max_breadth]:
             edges.append(
                 {
-                    "urn": str(related_urn),
+                    "urn": related_urn,
                     "type": None,
-                    "relationship": upstream.get("type") or "DownstreamOf",
-                    "source": "upstreamLineage_aspect",
+                    "relationship": relationship,
+                    "source": "entity_aspect",
                 }
             )
-            if len(edges) >= max_breadth:
-                break
         return edges
 
     def _get_lineage_with_scroll(

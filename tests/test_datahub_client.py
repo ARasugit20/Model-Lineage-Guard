@@ -230,8 +230,28 @@ def test_list_ml_models_falls_back_to_graph_search(monkeypatch) -> None:
     assert client.list_ml_models() == ["urn:li:mlModel:(demo,fallback,PROD)"]
 
 
+MODEL_URN = "urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)"
+FEATURE_TABLE_URN = "urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)"
+FEATURE_URN = "urn:li:mlFeature:(user_risk_features,chargeback_resolved_at)"
+RAW_URN = "urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)"
+
+
+class FakeAspect:
+    """Aspect stub exposing to_obj(), like the DataHub schema classes."""
+
+    def __init__(self, payload: dict[str, Any]) -> None:
+        self._payload = payload
+
+    def to_obj(self) -> dict[str, Any]:
+        return self._payload
+
+
 class FakeEmptyIndexGraph:
-    """Mock graph whose relationship index is empty, as on a fresh instance."""
+    """Mock graph whose relationship index is empty, as on a fresh instance.
+
+    Aspects mirror how the demo seeds ML lineage: models point at features,
+    feature tables contain features, and features derive from datasets.
+    """
 
     def __init__(self) -> None:
         self.related_calls = 0
@@ -241,62 +261,85 @@ class FakeEmptyIndexGraph:
         self.related_calls += 1
         return []
 
+    def get_aspect(self, urn: str, aspect_type: Any) -> Any:
+        aspects = {
+            MODEL_URN: {"mlFeatures": [FEATURE_URN]},
+            FEATURE_TABLE_URN: {"mlFeatures": [FEATURE_URN]},
+            FEATURE_URN: {"sources": [RAW_URN]},
+        }
+        payload = aspects.get(urn)
+        return FakeAspect(payload) if payload else None
 
-def _client_with_empty_index(aspect: dict[str, Any]) -> DataHubClient:
+
+def _client_with_empty_index() -> DataHubClient:
     client = object.__new__(DataHubClient)
     client.settings = DataHubSettings(gms_host="http://example", retry_attempts=1)
     client.graph = FakeEmptyIndexGraph()
-    client.get_upstream_lineage = lambda urn: aspect  # type: ignore[method-assign]
     return client
 
 
-def test_upstream_falls_back_to_lineage_aspect_when_index_is_empty() -> None:
-    client = _client_with_empty_index(
-        {
-            "upstreams": [
-                {"dataset": "urn:li:dataset:(demo,raw,PROD)", "type": "TRANSFORMED"},
-                {"dataset": "urn:li:mlFeatureTable:(demo,features)", "type": "TRANSFORMED"},
-            ]
-        }
-    )
+def test_model_upstream_resolves_features_from_aspect() -> None:
+    client = _client_with_empty_index()
 
-    edges = client.get_lineage("urn:li:mlModel:(demo,model,PROD)", "upstream", max_breadth=10)
+    edges = client.get_lineage(MODEL_URN, "upstream", max_breadth=10)
 
-    assert [edge["urn"] for edge in edges] == [
-        "urn:li:dataset:(demo,raw,PROD)",
-        "urn:li:mlFeatureTable:(demo,features)",
-    ]
-    assert all(edge["source"] == "upstreamLineage_aspect" for edge in edges)
+    assert [edge["urn"] for edge in edges] == [FEATURE_URN]
+    assert edges[0]["source"] == "entity_aspect"
+
+
+def test_feature_upstream_resolves_source_datasets_from_aspect() -> None:
+    client = _client_with_empty_index()
+
+    edges = client.get_lineage(FEATURE_URN, "upstream", max_breadth=10)
+
+    assert [edge["urn"] for edge in edges] == [RAW_URN]
+
+
+def test_feature_table_upstream_resolves_features_from_aspect() -> None:
+    client = _client_with_empty_index()
+
+    edges = client.get_lineage(FEATURE_TABLE_URN, "upstream", max_breadth=10)
+
+    assert [edge["urn"] for edge in edges] == [FEATURE_URN]
+
+
+def test_walk_reaches_training_data_through_ml_aspects() -> None:
+    """The full model -> feature -> dataset path resolves without the index."""
+    client = _client_with_empty_index()
+
+    edges = client._walk_lineage(MODEL_URN, "upstream", max_depth=4, max_breadth=10)
+
+    assert {edge["urn"] for edge in edges} == {FEATURE_URN, RAW_URN}
+
+
+def test_dataset_upstream_still_uses_upstream_lineage_aspect() -> None:
+    client = _client_with_empty_index()
+    client.get_upstream_lineage = lambda urn: {  # type: ignore[method-assign]
+        "upstreams": [{"dataset": RAW_URN, "type": "TRANSFORMED"}]
+    }
+
+    edges = client.get_lineage("urn:li:dataset:(demo,dashboard,PROD)", "upstream", max_breadth=10)
+
+    assert [edge["urn"] for edge in edges] == [RAW_URN]
 
 
 def test_upstream_aspect_fallback_respects_breadth_limit() -> None:
-    client = _client_with_empty_index(
-        {"upstreams": [{"dataset": f"urn:li:dataset:(demo,t{i},PROD)"} for i in range(5)]}
+    client = _client_with_empty_index()
+    client.graph.get_aspect = lambda urn, aspect_type: FakeAspect(  # type: ignore[method-assign]
+        {"mlFeatures": [f"urn:li:mlFeature:(t,f{i})" for i in range(5)]}
     )
 
-    edges = client.get_lineage("urn:li:mlModel:(demo,model,PROD)", "upstream", max_breadth=2)
+    edges = client.get_lineage(MODEL_URN, "upstream", max_breadth=2)
 
     assert len(edges) == 2
 
 
 def test_downstream_does_not_use_upstream_aspect_fallback() -> None:
-    client = _client_with_empty_index(
-        {"upstreams": [{"dataset": "urn:li:dataset:(demo,raw,PROD)"}]}
-    )
+    client = _client_with_empty_index()
 
-    edges = client.get_lineage("urn:li:mlModel:(demo,model,PROD)", "downstream", max_breadth=10)
+    edges = client.get_lineage(MODEL_URN, "downstream", max_breadth=10)
 
     assert edges == []
-
-
-def test_aspect_fallback_skips_malformed_upstream_entries() -> None:
-    client = _client_with_empty_index(
-        {"upstreams": ["bare-string", {}, {"dataset": "urn:li:dataset:(demo,ok,PROD)"}]}
-    )
-
-    edges = client.get_lineage("urn:li:mlModel:(demo,model,PROD)", "upstream", max_breadth=10)
-
-    assert [edge["urn"] for edge in edges] == ["urn:li:dataset:(demo,ok,PROD)"]
 
 
 def test_index_edges_win_over_aspect_fallback() -> None:
