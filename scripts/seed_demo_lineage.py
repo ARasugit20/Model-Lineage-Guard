@@ -288,6 +288,33 @@ def seed(graph: DataHubGraph) -> DemoUrns:
     return urns
 
 
+def wait_for_search_index(graph: DataHubGraph, timeout_seconds: float = 180.0) -> bool:
+    """Block until seeded ML models are searchable, or the timeout elapses.
+
+    DataHub populates its search and graph indexes asynchronously, so a scan
+    started immediately after seeding can legitimately find nothing. Returns
+    whether the index caught up before the timeout.
+    """
+    deadline = time.monotonic() + timeout_seconds
+    attempt = 0
+    while time.monotonic() < deadline:
+        attempt += 1
+        try:
+            response = graph.get_search_results(entity="mlmodel", start=0, count=1)
+            if response.get("entities"):
+                print(f"Search index ready after {attempt} poll(s).")
+                return True
+        except Exception as exc:  # noqa: BLE001 - transient during index warm-up
+            print(f"  waiting for search index (attempt {attempt}): {exc}")
+        time.sleep(5)
+    print(
+        f"WARNING: search index still empty after {timeout_seconds:.0f}s. "
+        "Lineage scans will fall back to lineage aspects, but scan-all "
+        "discovery may return no models."
+    )
+    return False
+
+
 def main() -> None:
     """Seed the configured DataHub instance with demo lineage."""
     host = os.getenv("DATAHUB_GMS_HOST", "http://localhost:8080")
@@ -298,6 +325,7 @@ def main() -> None:
     print("Seeded Model Lineage Guard demo lineage:")
     for field, urn in urns.__dict__.items():
         print(f"  {field}: {urn}")
+    wait_for_search_index(graph)
 
 
 if __name__ == "__main__":

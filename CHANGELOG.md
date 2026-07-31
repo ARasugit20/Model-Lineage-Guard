@@ -22,5 +22,8 @@
 - Fixed the GitHub Action example to install from the repository instead of an unpublished PyPI name.
 - CI now proves the write-back loop end to end: it applies MCPs to a live DataHub and reads the tags back with `scripts/verify_writeback.py`, and exercises Agent Context Kit model discovery via `scan-all`.
 - `scan-all` now reports which API served discovery (Agent Context Kit or graph search) instead of falling back silently.
+- Fixed empty live scans on freshly ingested DataHub instances: relationship queries are served by an asynchronously populated graph index, so an empty upstream result now falls back to the entity's immediately-consistent `upstreamLineage` aspect.
+- `scripts/seed_demo_lineage.py` waits for the search index to catch up before returning, so demos and `scan-all` do not race DataHub's indexing.
+- `scripts/validate_artifacts.py` accepts a minimum finding count; CI now requires the live scan to produce findings rather than merely well-formed empty files.
 - Routed `scan-all` model discovery through the Agent Context Kit search tool (`mcp_tools.search` in a `DataHubContext`), with the graph search API as fallback.
 - Added a README report screenshot and architecture diagram, rubric-mapped judging notes, a ready-to-paste Devpost description, a timed demo-video script, and an upstream SDK issue draft.

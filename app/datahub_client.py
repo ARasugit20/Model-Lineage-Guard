@@ -118,9 +118,38 @@ class DataHubClient:
         *,
         max_breadth: int = 100,
     ) -> list[dict[str, Any]]:
-        """Return direct lineage edges around an entity."""
+        """Return direct lineage edges around an entity.
+
+        Relationship queries are served by DataHub's graph index, which is
+        populated asynchronously. On a freshly ingested instance the index
+        can legitimately return nothing while the lineage aspects are
+        already written, so an empty upstream result falls back to the
+        entity's own `upstreamLineage` aspect, which is immediately
+        consistent.
+        """
         if max_breadth <= 0:
             return []
+        edges = self._get_lineage_from_index(urn, direction, max_breadth=max_breadth)
+        if edges or direction != "upstream":
+            return edges
+        aspect_edges = self._upstream_edges_from_aspect(urn, max_breadth=max_breadth)
+        if aspect_edges:
+            LOGGER.info(
+                "Graph index returned no upstream edges for %s; using the "
+                "upstreamLineage aspect (%d edge(s))",
+                urn,
+                len(aspect_edges),
+            )
+        return aspect_edges
+
+    def _get_lineage_from_index(
+        self,
+        urn: str,
+        direction: Direction,
+        *,
+        max_breadth: int,
+    ) -> list[dict[str, Any]]:
+        """Return lineage edges served by DataHub's graph index."""
         if self._scroll_endpoint_supported is not False and hasattr(self.graph, "scroll_lineage"):
             try:
                 edges = self._get_lineage_with_scroll(urn, direction, max_breadth=max_breadth)
@@ -156,6 +185,33 @@ class DataHubClient:
             for index, related in enumerate(relationships)
             if index < max_breadth
         ]
+
+    def _upstream_edges_from_aspect(
+        self,
+        urn: str,
+        *,
+        max_breadth: int,
+    ) -> list[dict[str, Any]]:
+        """Return upstream edges read directly from the upstreamLineage aspect."""
+        aspect = self.get_upstream_lineage(urn)
+        edges: list[dict[str, Any]] = []
+        for upstream in aspect.get("upstreams") or []:
+            if not isinstance(upstream, dict):
+                continue
+            related_urn = upstream.get("dataset") or upstream.get("urn")
+            if not related_urn:
+                continue
+            edges.append(
+                {
+                    "urn": str(related_urn),
+                    "type": None,
+                    "relationship": upstream.get("type") or "DownstreamOf",
+                    "source": "upstreamLineage_aspect",
+                }
+            )
+            if len(edges) >= max_breadth:
+                break
+        return edges
 
     def _get_lineage_with_scroll(
         self,

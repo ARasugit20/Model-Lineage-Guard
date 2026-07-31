@@ -36,6 +36,11 @@ class FakeGraph:
         }
         return edges.get(entity_urn, [])
 
+    def get_aspect(self, urn, aspect_type):
+        # No lineage aspects, so the aspect fallback contributes no edges.
+        del urn, aspect_type
+        return None
+
 
 class FakeEntityGraph:
     """Mock graph that records semityped entity fetch calls."""
@@ -223,6 +228,94 @@ def test_list_ml_models_falls_back_to_graph_search(monkeypatch) -> None:
     client.graph = FakeSearchGraph()
 
     assert client.list_ml_models() == ["urn:li:mlModel:(demo,fallback,PROD)"]
+
+
+class FakeEmptyIndexGraph:
+    """Mock graph whose relationship index is empty, as on a fresh instance."""
+
+    def __init__(self) -> None:
+        self.related_calls = 0
+
+    def get_related_entities(self, entity_urn, relationship_types, direction):
+        del entity_urn, relationship_types, direction
+        self.related_calls += 1
+        return []
+
+
+def _client_with_empty_index(aspect: dict[str, Any]) -> DataHubClient:
+    client = object.__new__(DataHubClient)
+    client.settings = DataHubSettings(gms_host="http://example", retry_attempts=1)
+    client.graph = FakeEmptyIndexGraph()
+    client.get_upstream_lineage = lambda urn: aspect  # type: ignore[method-assign]
+    return client
+
+
+def test_upstream_falls_back_to_lineage_aspect_when_index_is_empty() -> None:
+    client = _client_with_empty_index(
+        {
+            "upstreams": [
+                {"dataset": "urn:li:dataset:(demo,raw,PROD)", "type": "TRANSFORMED"},
+                {"dataset": "urn:li:mlFeatureTable:(demo,features)", "type": "TRANSFORMED"},
+            ]
+        }
+    )
+
+    edges = client.get_lineage("urn:li:mlModel:(demo,model,PROD)", "upstream", max_breadth=10)
+
+    assert [edge["urn"] for edge in edges] == [
+        "urn:li:dataset:(demo,raw,PROD)",
+        "urn:li:mlFeatureTable:(demo,features)",
+    ]
+    assert all(edge["source"] == "upstreamLineage_aspect" for edge in edges)
+
+
+def test_upstream_aspect_fallback_respects_breadth_limit() -> None:
+    client = _client_with_empty_index(
+        {"upstreams": [{"dataset": f"urn:li:dataset:(demo,t{i},PROD)"} for i in range(5)]}
+    )
+
+    edges = client.get_lineage("urn:li:mlModel:(demo,model,PROD)", "upstream", max_breadth=2)
+
+    assert len(edges) == 2
+
+
+def test_downstream_does_not_use_upstream_aspect_fallback() -> None:
+    client = _client_with_empty_index(
+        {"upstreams": [{"dataset": "urn:li:dataset:(demo,raw,PROD)"}]}
+    )
+
+    edges = client.get_lineage("urn:li:mlModel:(demo,model,PROD)", "downstream", max_breadth=10)
+
+    assert edges == []
+
+
+def test_aspect_fallback_skips_malformed_upstream_entries() -> None:
+    client = _client_with_empty_index(
+        {"upstreams": ["bare-string", {}, {"dataset": "urn:li:dataset:(demo,ok,PROD)"}]}
+    )
+
+    edges = client.get_lineage("urn:li:mlModel:(demo,model,PROD)", "upstream", max_breadth=10)
+
+    assert [edge["urn"] for edge in edges] == ["urn:li:dataset:(demo,ok,PROD)"]
+
+
+def test_index_edges_win_over_aspect_fallback() -> None:
+    client = object.__new__(DataHubClient)
+    client.settings = DataHubSettings(gms_host="http://example", retry_attempts=1)
+    client.graph = FakeGraph()
+    called = False
+
+    def _unexpected(urn: str) -> dict[str, Any]:
+        nonlocal called
+        called = True
+        return {}
+
+    client.get_upstream_lineage = _unexpected  # type: ignore[method-assign]
+
+    edges = client.get_lineage("root", "upstream", max_breadth=10)
+
+    assert [edge["urn"] for edge in edges] == ["a", "b", "c"]
+    assert not called
 
 
 def test_describe_entity_fetches_all_aspects_in_one_graph_call() -> None:
