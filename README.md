@@ -210,6 +210,42 @@ pip install dist/*.whl
 mlguard --help
 ```
 
+## Known limitations
+
+These are real and stated plainly rather than hidden behind the demo.
+
+- **Downstream lineage depends on DataHub's graph index.** Upstream
+  lineage is recovered from entity aspects, which are immediately
+  consistent, so a scan works the moment lineage is written. Downstream
+  edges have no equivalent aspect and require the asynchronously
+  populated index. On a cold instance a live scan reports `Downstream
+  edges: 0` until indexing catches up.
+- **A live scan finds fewer risks than the offline demo.** The seeded
+  live instance currently yields 3 findings where `demo-report` yields 9,
+  because deployment-side checks depend on the downstream edges above.
+  Both numbers are real output; neither is staged.
+- **`scan-all` discovery can return zero models on a cold instance** if
+  the search index has not caught up.
+  `scripts/seed_demo_lineage.py` waits for the index before returning,
+  which is what makes discovery reliable in CI.
+- **Live verification requires Docker.** Machines without Docker can run
+  the full offline path (`make demo-offline`) and rely on the CI job for
+  live-DataHub evidence.
+
+## Two kinds of proof
+
+The project separates what runs locally from what is verified against a
+real DataHub:
+
+| Proof | Where it runs | What it shows |
+| --- | --- | --- |
+| Offline walkthrough | `make demo-offline`, no Docker | Full 9-finding report, HTML graph, write-back preview, audit log |
+| Live DataHub verification | CI integration job | Real DataHub boot, Agent Context Kit discovery, live scan, `--write-back apply --confirm`, tags read back from the graph |
+
+The offline path is for evaluating output quality quickly. The CI job is
+the authoritative evidence that the agent reads from and writes to a real
+DataHub instance.
+
 ## Roadmap
 
 Shipped: DataHub client wrapper, seven risk checks with mocked tests, JSON/HTML/Markdown reporting with generated examples, safe write-back dry-run/apply flow with audit logging, `--fail-on` CI gating, a live-DataHub integration job in CI, per-deployment check configuration (`--check-config`), lineage caching with breadth limits, and an offline-capable HTML report.

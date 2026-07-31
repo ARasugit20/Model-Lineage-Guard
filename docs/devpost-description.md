@@ -33,9 +33,13 @@ Python 3.11 + Typer CLI. Metadata access goes through the DataHub SDK
 aspect fetches) and the Agent Context Kit tool surface (`mcp_tools.search`
 inside a `DataHubContext` for model discovery). Reports render with
 Jinja2 and vis-network, with a dependency-free SVG fallback when there is
-no internet. CI runs ruff, strict mypy, 50 unit tests, and a live
+no internet. CI runs ruff, strict mypy, 72 unit tests, and a live
 integration job that boots DataHub with `datahub docker quickstart`,
-seeds demo lineage, scans it end-to-end, and validates every artifact.
+seeds demo lineage, discovers models through the Agent Context Kit,
+scans them, applies write-back with `--write-back apply --confirm`, and
+then reads the tags back off the live entities. A dry run only proves a
+payload was built; the build fails unless the tag is actually present in
+DataHub.
 
 ## Challenges we ran into
 
