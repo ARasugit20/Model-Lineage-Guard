@@ -6,7 +6,7 @@ Model Lineage Guard is a DataHub-aware CLI agent that scans ML lineage for produ
 
 License: Apache-2.0. Hackathon: Build with DataHub Agent Hackathon, Agents That Do Real Work / Production ML Agents track. Status: feature-complete — seven risk checks, JSON/HTML/Markdown reports, safe write-back with dry-run and audit trail, a `--fail-on` CI gate, and a fully offline demo path.
 
-Demo video: [DEMO VIDEO LINK]
+**Demo video:** [3-minute walkthrough](https://ADD-YOUR-VIDEO-URL-HERE)
 
 Tech stack: Python 3.11+, Typer, acryl-datahub, datahub-agent-context, Jinja2, vis-network, pytest, ruff, mypy.
 

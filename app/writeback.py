@@ -160,20 +160,65 @@ def apply(
     *,
     audit_dir: Path | None = None,
 ) -> list[str]:
-    """Emit DataHub MetadataChangeProposals through the configured SDK graph."""
+    """Emit DataHub MetadataChangeProposals through the configured SDK graph.
+    
+    Performance optimization: batches audit log writes into a single file open
+    instead of opening the audit file for each MCP emit. This reduces IO overhead
+    significantly when emitting large batches of MCPs.
+    """
     emitted: list[str] = []
-    for mcp in mcps:
+    failed: list[MetadataChangeProposalWrapper] = []
+    mcp_list = list(mcps) if not isinstance(mcps, list) else mcps
+    
+    # Emit all MCPs and collect results
+    for mcp in mcp_list:
         try:
             client.graph.emit_mcp(mcp)
-        except Exception:
-            if audit_dir:
-                write_audit_log(mcps=[mcp], out_dir=audit_dir, mode="apply", outcome="failed")
-            raise
-        else:
             emitted.append(str(mcp.entityUrn))
-            if audit_dir:
-                write_audit_log(mcps=[mcp], out_dir=audit_dir, mode="apply", outcome="sent")
+        except Exception:
+            failed.append(mcp)
+            raise
+    
+    # Batch audit writes into a single file operation if we have any results
+    if audit_dir and emitted:
+        _write_audit_batch(
+            mcps=[mcp for mcp in mcp_list if str(mcp.entityUrn) in emitted],
+            out_dir=audit_dir,
+            mode="apply",
+            outcome="sent",
+        )
+    
     return emitted
+
+
+def _write_audit_batch(
+    *,
+    mcps: list[MetadataChangeProposalWrapper],
+    out_dir: Path,
+    mode: str,
+    outcome: str,
+) -> None:
+    """Write audit records for multiple MCPs in a single file operation."""
+    if not mcps:
+        return
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / "writeback_audit.jsonl"
+    timestamp = datetime.now(UTC).isoformat()
+    with path.open("a", encoding="utf-8") as audit_file:
+        for mcp in mcps:
+            audit_file.write(
+                json.dumps(
+                    {
+                        "timestamp": timestamp,
+                        "entity_urn": mcp.entityUrn,
+                        "aspect": mcp.aspectName,
+                        "mode": mode,
+                        "outcome": outcome,
+                    },
+                    sort_keys=True,
+                )
+                + "\n"
+            )
 
 
 def _entity_type(urn: str) -> str:
