@@ -34,7 +34,7 @@ jobs:
       - run: mlguard scan 'urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)' --out out/live --write-back dry-run
       # Require findings, not just well-formed files: a scan that connects
       # to DataHub but traverses no lineage still writes valid empty output.
-      - run: python scripts/validate_artifacts.py out/demo 9
+      - run: python scripts/validate_artifacts.py out/demo 11
       - run: python scripts/validate_artifacts.py out/live 1
 
       # Discovery through the Agent Context Kit search tool, exercised

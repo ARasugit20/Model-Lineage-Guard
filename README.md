@@ -2,11 +2,11 @@
 
 [![CI](https://github.com/ARasugit20/Model-Lineage-Guard/actions/workflows/ci.yml/badge.svg)](https://github.com/ARasugit20/Model-Lineage-Guard/actions/workflows/ci.yml)
 
-Model Lineage Guard is a DataHub-aware CLI agent that scans ML lineage for production risks that usually hide between datasets, feature tables, models, and deployments: schema drift, PII exposure, stale upstream data, missing ownership, feature leakage, model performance regression, and deployment config drift. It reads DataHub metadata, produces JSON/HTML/Markdown reports, and can write safe audit tags back to DataHub through MetadataChangeProposals.
+Model Lineage Guard is a DataHub-aware CLI agent that scans ML lineage for production risks that usually hide between datasets, feature tables, models, and deployments: **schema-hash drift**, PII exposure, heuristic PII column classification, stale upstream data, freshness SLA breaches, missing ownership, feature leakage, model performance regression, and deployment config drift. It reads DataHub metadata, produces JSON/HTML/Markdown reports, and can write safe audit tags back to DataHub through MetadataChangeProposals.
 
-License: Apache-2.0. Hackathon: Build with DataHub Agent Hackathon, Agents That Do Real Work / Production ML Agents track. Status: feature-complete — seven risk checks, JSON/HTML/Markdown reports, safe write-back with dry-run and audit trail, a `--fail-on` CI gate, and a fully offline demo path.
+License: Apache-2.0. Hackathon: Build with DataHub Agent Hackathon, Agents That Do Real Work / Production ML Agents track. Status: feature-complete — nine risk checks, JSON/HTML/Markdown reports, safe write-back with dry-run and audit trail, a reusable `--fail-on` CI gate Action, and a fully offline demo path.
 
-**Demo video:** [3-minute walkthrough](https://ADD-YOUR-VIDEO-URL-HERE)
+**Demo video:** [~90-second walkthrough](docs/evidence/demo.mp4) (CLI scan, flagged PII column, `--fail-on high` gate blocking with exit code 3)
 
 Tech stack: Python 3.11+, Typer, acryl-datahub, datahub-agent-context, Jinja2, vis-network, pytest, ruff, mypy.
 
@@ -18,7 +18,7 @@ Tech stack: Python 3.11+, Typer, acryl-datahub, datahub-agent-context, Jinja2, v
 flowchart LR
   DataHub[(DataHub<br>context graph)] -->|SDK + Agent Context Kit| Client[DataHubClient]
   Client --> Context[Scan context]
-  Context --> Checks[7 risk checks]
+  Context --> Checks[9 risk checks]
   Checks --> Report[RiskReport]
   Report --> HTML[report.html<br>lineage graph]
   Report --> JSON[report.json]
@@ -27,6 +27,22 @@ flowchart LR
   Report --> MCP[audit-tag MCPs]
   MCP -->|dry-run / apply --confirm| DataHub
 ```
+
+## Governance checks (CCC / Kyndryl language)
+
+| Check | `check_name` | What it flags |
+| --- | --- | --- |
+| Schema-hash drift | `schema_drift` | Upstream schema changed after downstream feature computation (maps to CCC “schema-hash drift”) |
+| PII exposure | `pii_exposure` | Tagged/sensitive columns in lineage without an approved exception |
+| PII column classification | `pii_column_classification` | **Heuristic** regex/keyword match on column names or sample values — not ML classification |
+| Stale upstream data | `stale_dataset` | Dataset exceeded its declared refresh cadence |
+| Freshness SLA | `freshness_sla` | Table not updated within a configurable SLA window (`check_params.freshness_sla.max_age_hours`) |
+| Missing ownership | `missing_owner` | Lineage entity has no registered owner |
+| Feature leakage | `feature_leakage_risk` | Feature may use post-outcome information |
+| Performance regression | `model_performance_regression` | Model metric regressed below baseline |
+| Deploy-config drift | `deployment_config_drift` | Deployment config differs from expected production settings |
+
+The **PII column classification** check is intentionally heuristic (regex on names like `email`, `ssn`, `phone`, plus sample-value patterns). It is a triage signal for data stewards, not an automated ML classifier — say that plainly in interviews.
 
 ## Quickstart
 
@@ -94,8 +110,9 @@ mlguard demo-report --out examples --write-back dry-run
 
 Gate a CI job on scan results: `--fail-on <severity>` makes any command
 exit with code 3 when a finding at or above that severity exists, so a
-pull request can be blocked on lineage risk (see
-[docs/github-action-example.yml](docs/github-action-example.yml)):
+pull request can be blocked on lineage risk. Use the reusable Action at
+[.github/actions/lineage-guard-gate/action.yml](.github/actions/lineage-guard-gate/action.yml)
+(see [docs/github-action-example.yml](docs/github-action-example.yml)):
 
 ```bash
 mlguard scan '<urn>' --out out/scan --write-back dry-run --fail-on high
@@ -110,17 +127,21 @@ with clear errors for unknown checks). See
 mlguard scan '<urn>' --out out/scan --check-config config/checks.example.json
 ```
 
+Freshness SLA window example (`config/checks.example.json` sets `max_age_hours: 168`).
+
 Real stdout from `mlguard demo-report --out examples --write-back dry-run`:
 
 ```text
 Target: urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)
 Upstream edges: 3
 Downstream edges: 2
-Findings: 9
+Findings: 11
   [high] Upstream schema changed after feature computation (schema_drift)
   [critical] PII flows into model lineage without an approved exception (pii_exposure)
   [critical] PII flows into model lineage without an approved exception (pii_exposure)
+  [high] Heuristic PII column classification matched (pii_column_classification)
   [high] Upstream dataset is stale for its declared cadence (stale_dataset)
+  [high] Dataset exceeded freshness SLA (freshness_sla)
   [medium] Lineage entity has no registered owner (missing_owner)
   [high] Feature may use post-outcome information (feature_leakage_risk)
   [high] Feature may use post-outcome information (feature_leakage_risk)
@@ -141,10 +162,10 @@ Human-review-only findings excluded from write-back:
 
 ## Write-Back
 
-Write-back is explicit and safe by default:
+Write-back defaults to **dry-run** for `scan`, `scan-all`, and `demo-report`. That is deliberate for governance tooling: scans preview audit-tag MCP payloads and write an audit log without mutating DataHub unless an operator explicitly opts into `--write-back apply --confirm`.
 
 ```bash
-mlguard scan '<urn>' --write-back dry-run
+mlguard scan '<urn>'
 mlguard scan '<urn>' --write-back apply --confirm
 ```
 
@@ -221,7 +242,7 @@ These are real and stated plainly rather than hidden behind the demo.
   populated index. On a cold instance a live scan reports `Downstream
   edges: 0` until indexing catches up.
 - **A live scan finds fewer risks than the offline demo.** The seeded
-  live instance currently yields 3 findings where `demo-report` yields 9,
+  live instance currently yields 3 findings where `demo-report` yields 11,
   because deployment-side checks depend on the downstream edges above.
   Both numbers are real output; neither is staged.
 - **`scan-all` discovery can return zero models on a cold instance** if
@@ -239,7 +260,7 @@ real DataHub:
 
 | Proof | Where it runs | What it shows |
 | --- | --- | --- |
-| Offline walkthrough | `make demo-offline`, no Docker | Full 9-finding report, HTML graph, write-back preview, audit log |
+| Offline walkthrough | `make demo-offline`, no Docker | Full 11-finding report, HTML graph, write-back preview, audit log |
 | Live DataHub verification | CI integration job | Real DataHub boot, Agent Context Kit discovery, live scan, `--write-back apply --confirm`, tags read back from the graph |
 
 The offline path is for evaluating output quality quickly. The CI job is
@@ -248,7 +269,7 @@ DataHub instance.
 
 ## Roadmap
 
-Shipped: DataHub client wrapper, seven risk checks with mocked tests, JSON/HTML/Markdown reporting with generated examples, safe write-back dry-run/apply flow with audit logging, `--fail-on` CI gating, a live-DataHub integration job in CI, per-deployment check configuration (`--check-config`), lineage caching with breadth limits, and an offline-capable HTML report.
+Shipped: DataHub client wrapper, nine risk checks with mocked tests, JSON/HTML/Markdown reporting with generated examples, safe write-back dry-run/apply flow with audit logging, reusable `--fail-on` CI gate Action, a live-DataHub integration job in CI, per-deployment check configuration (`--check-config`), lineage caching with breadth limits, and an offline-capable HTML report.
 
 Next: extra governance/model-eval checks, per-check threshold tuning beyond severity, and a PyPI release.
 

@@ -1,0 +1,91 @@
+name: Lineage Guard Gate
+description: Run Model Lineage Guard with optional --fail-on CI gating.
+
+inputs:
+  mode:
+    description: offline runs demo-report; live runs mlguard scan against DataHub.
+    required: false
+    default: offline
+  target-urn:
+    description: DataHub URN for live scan mode.
+    required: false
+    default: ""
+  fail-on:
+    description: Exit with code 3 when findings meet/exceed this severity (low|medium|high|critical).
+    required: false
+    default: ""
+  output-dir:
+    description: Directory for report artifacts.
+    required: false
+    default: out/mlguard
+  repository:
+    description: GitHub repository that hosts Model Lineage Guard.
+    required: false
+    default: ARasugit20/Model-Lineage-Guard
+  ref:
+    description: Git ref to install from the Model Lineage Guard repository.
+    required: false
+    default: main
+  datahub-gms-host:
+    description: DataHub GMS host for live scans.
+    required: false
+    default: http://localhost:8080
+  datahub-token:
+    description: Optional DataHub token for authenticated scans.
+    required: false
+    default: ""
+  verify-gate:
+    description: When true, assert --fail-on high returns exit code 3 (offline smoke test).
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+
+    - name: Install Model Lineage Guard
+      shell: bash
+      run: pip install "git+https://github.com/${{ inputs.repository }}@${{ inputs.ref }}"
+
+    - name: Run lineage scan
+      shell: bash
+      env:
+        DATAHUB_GMS_HOST: ${{ inputs.datahub-gms-host }}
+        DATAHUB_TOKEN: ${{ inputs.datahub-token }}
+      run: |
+        set -euo pipefail
+        mkdir -p "${{ inputs.output-dir }}"
+        if [ "${{ inputs.mode }}" = "offline" ]; then
+          cmd=(mlguard demo-report --out "${{ inputs.output-dir }}" --write-back dry-run)
+        elif [ "${{ inputs.mode }}" = "live" ]; then
+          if [ -z "${{ inputs.target-urn }}" ]; then
+            echo "target-urn is required when mode=live" >&2
+            exit 2
+          fi
+          cmd=(mlguard scan "${{ inputs.target-urn }}" --out "${{ inputs.output-dir }}" --write-back dry-run)
+        else
+          echo "Unsupported mode: ${{ inputs.mode }}" >&2
+          exit 2
+        fi
+        if [ -n "${{ inputs.fail-on }}" ]; then
+          cmd+=(--fail-on "${{ inputs.fail-on }}")
+        fi
+        "${cmd[@]}"
+
+    - name: Verify --fail-on gate blocks merge (exit 3)
+      if: inputs.verify-gate == 'true'
+      shell: bash
+      run: |
+        set +e
+        mlguard demo-report --out "${{ inputs.output-dir }}-gate" --write-back dry-run --fail-on high
+        code=$?
+        set -e
+        if [ "$code" -ne 3 ]; then
+          echo "Expected exit code 3 from --fail-on high, got $code" >&2
+          exit 1
+        fi
+        echo "Verified: --fail-on high returned exit code 3."

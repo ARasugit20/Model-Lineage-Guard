@@ -46,6 +46,28 @@
       "title": "PII flows into model lineage without an approved exception"
     },
     {
+      "check_name": "pii_column_classification",
+      "entity_urn": "urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)",
+      "evidence": {
+        "classification_method": "heuristic_regex_keyword",
+        "entity_urn": "urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)",
+        "matched_columns": [
+          {
+            "column": "email",
+            "match_reasons": "column_name_heuristic,description_keyword"
+          },
+          {
+            "column": "customer_ssn",
+            "match_reasons": "column_name_heuristic,sample_value_heuristic"
+          }
+        ]
+      },
+      "explanation": "urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD) contains column(s) that match heuristic PII name/value patterns. This check is keyword/regex-based, not ML classification.",
+      "remediation": "Review the flagged columns with a data steward. Apply formal DataHub tags/glossary terms if PII is confirmed, or rename/redact columns that triggered a false positive.",
+      "severity": "high",
+      "title": "Heuristic PII column classification matched"
+    },
+    {
       "check_name": "stale_dataset",
       "entity_urn": "urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)",
       "evidence": {
@@ -58,6 +80,20 @@
       "remediation": "Human review required: refresh the upstream dataset or update the declared cadence if the SLA has changed.",
       "severity": "high",
       "title": "Upstream dataset is stale for its declared cadence"
+    },
+    {
+      "check_name": "freshness_sla",
+      "entity_urn": "urn:li:dataset:(urn:li:dataPlatform:demo,dashboard.risk_ops,PROD)",
+      "evidence": {
+        "entity_urn": "urn:li:dataset:(urn:li:dataPlatform:demo,dashboard.risk_ops,PROD)",
+        "last_updated_at": "2026-06-01T00:00:00Z",
+        "max_age_hours": 168.0,
+        "observed_age_hours": 1116.0
+      },
+      "explanation": "urn:li:dataset:(urn:li:dataPlatform:demo,dashboard.risk_ops,PROD) was last updated 1116.0 hours before the scan, exceeding the configured freshness SLA of 168.0 hours.",
+      "remediation": "Refresh the dataset on schedule or update the freshness SLA if the governance window has changed.",
+      "severity": "high",
+      "title": "Dataset exceeded freshness SLA"
     },
     {
       "check_name": "missing_owner",
@@ -164,7 +200,7 @@
   "scan_started_at": "2026-07-17T12:00:00+00:00",
   "summary": {
     "critical": 2,
-    "high": 5,
+    "high": 7,
     "low": 0,
     "medium": 2
   },

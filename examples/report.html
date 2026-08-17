@@ -168,9 +168,13 @@
             
             <option value="feature_leakage_risk">feature_leakage_risk</option>
             
+            <option value="freshness_sla">freshness_sla</option>
+            
             <option value="missing_owner">missing_owner</option>
             
             <option value="model_performance_regression">model_performance_regression</option>
+            
+            <option value="pii_column_classification">pii_column_classification</option>
             
             <option value="pii_exposure">pii_exposure</option>
             
@@ -188,7 +192,7 @@
           </div>
           
           <div class="score">
-            <strong class="high">5</strong>
+            <strong class="high">7</strong>
             <span>high</span>
           </div>
           
@@ -283,6 +287,38 @@
               </details>
             </article>
             
+            <article class="finding" data-severity="high" data-check="pii_column_classification">
+              <span class="badge high">high</span>
+              <h3>Heuristic PII column classification matched</h3>
+              <p>urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD) contains column(s) that match heuristic PII name/value patterns. This check is keyword/regex-based, not ML classification.</p>
+              
+              <p>
+                Entity <code>urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)</code>
+                
+              </p>
+              
+              
+              <p>Remediation: Review the flagged columns with a data steward. Apply formal DataHub tags/glossary terms if PII is confirmed, or rename/redact columns that triggered a false positive.</p>
+              
+              <details>
+                <summary>Evidence</summary>
+                <pre>{
+  "classification_method": "heuristic_regex_keyword",
+  "entity_urn": "urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)",
+  "matched_columns": [
+    {
+      "column": "email",
+      "match_reasons": "column_name_heuristic,description_keyword"
+    },
+    {
+      "column": "customer_ssn",
+      "match_reasons": "column_name_heuristic,sample_value_heuristic"
+    }
+  ]
+}</pre>
+              </details>
+            </article>
+            
             <article class="finding" data-severity="high" data-check="stale_dataset">
               <span class="badge high">high</span>
               <h3>Upstream dataset is stale for its declared cadence</h3>
@@ -303,6 +339,30 @@
   "expected_cadence_hours": 24.0,
   "last_refreshed_at": "2026-07-12T02:15:00Z",
   "observed_age_hours": 129.75
+}</pre>
+              </details>
+            </article>
+            
+            <article class="finding" data-severity="high" data-check="freshness_sla">
+              <span class="badge high">high</span>
+              <h3>Dataset exceeded freshness SLA</h3>
+              <p>urn:li:dataset:(urn:li:dataPlatform:demo,dashboard.risk_ops,PROD) was last updated 1116.0 hours before the scan, exceeding the configured freshness SLA of 168.0 hours.</p>
+              
+              <p>
+                Entity <code>urn:li:dataset:(urn:li:dataPlatform:demo,dashboard.risk_ops,PROD)</code>
+                
+              </p>
+              
+              
+              <p>Remediation: Refresh the dataset on schedule or update the freshness SLA if the governance window has changed.</p>
+              
+              <details>
+                <summary>Evidence</summary>
+                <pre>{
+  "entity_urn": "urn:li:dataset:(urn:li:dataPlatform:demo,dashboard.risk_ops,PROD)",
+  "last_updated_at": "2026-06-01T00:00:00Z",
+  "max_age_hours": 168.0,
+  "observed_age_hours": 1116.0
 }</pre>
               </details>
             </article>
@@ -481,7 +541,7 @@
       </section>
     </main>
     <script>
-      const graph = {"nodes": [{"id": "urn:li:dataset:(urn:li:dataPlatform:demo,dashboard.risk_ops,PROD)", "label": "dashboard.risk_ops", "title": "<strong>urn:li:dataset:(urn:li:dataPlatform:demo,dashboard.risk_ops,PROD)</strong>", "color": {"background": "#64748b", "border": "#0f172a"}, "font": {"color": "#f8fafc", "face": "Inter"}, "borderWidth": 1, "shape": "ellipse"}, {"id": "urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)", "label": "raw_transactions", "title": "<strong>urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)</strong><br>CRITICAL: PII flows into model lineage without an approved exception<br>HIGH: Upstream dataset is stale for its declared cadence<br>HIGH: Feature may use post-outcome information", "color": {"background": "#ef4444", "border": "#0f172a"}, "font": {"color": "#f8fafc", "face": "Inter"}, "borderWidth": 1, "shape": "ellipse"}, {"id": "urn:li:mlFeature:(user_risk_features,chargeback_resolved_at)", "label": "user_risk_features.chargeback_resolved_at", "title": "<strong>urn:li:mlFeature:(user_risk_features,chargeback_resolved_at)</strong><br>HIGH: Feature may use post-outcome information", "color": {"background": "#f97316", "border": "#0f172a"}, "font": {"color": "#f8fafc", "face": "Inter"}, "borderWidth": 1, "shape": "ellipse"}, {"id": "urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)", "label": "user_risk_features", "title": "<strong>urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)</strong><br>HIGH: Upstream schema changed after feature computation<br>CRITICAL: PII flows into model lineage without an approved exception<br>MEDIUM: Lineage entity has no registered owner", "color": {"background": "#ef4444", "border": "#0f172a"}, "font": {"color": "#f8fafc", "face": "Inter"}, "borderWidth": 1, "shape": "ellipse"}, {"id": "urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)", "label": "credit_risk_v3", "title": "<strong>urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)</strong><br>HIGH: Model performance regressed below baseline", "color": {"background": "#f97316", "border": "#f8fafc"}, "font": {"color": "#f8fafc", "face": "Inter"}, "borderWidth": 4, "shape": "box"}, {"id": "urn:li:mlModelDeployment:(urn:li:dataPlatform:demo,credit_risk_prod,PROD)", "label": "credit_risk_prod", "title": "<strong>urn:li:mlModelDeployment:(urn:li:dataPlatform:demo,credit_risk_prod,PROD)</strong><br>MEDIUM: Deployment config drift detected", "color": {"background": "#f59e0b", "border": "#0f172a"}, "font": {"color": "#f8fafc", "face": "Inter"}, "borderWidth": 1, "shape": "ellipse"}], "edges": [{"from": "urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)", "to": "urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)", "arrows": "to"}, {"from": "urn:li:mlFeature:(user_risk_features,chargeback_resolved_at)", "to": "urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)", "arrows": "to"}, {"from": "urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)", "to": "urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)", "arrows": "to"}, {"from": "urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)", "to": "urn:li:mlModelDeployment:(urn:li:dataPlatform:demo,credit_risk_prod,PROD)", "arrows": "to"}, {"from": "urn:li:mlModelDeployment:(urn:li:dataPlatform:demo,credit_risk_prod,PROD)", "to": "urn:li:dataset:(urn:li:dataPlatform:demo,dashboard.risk_ops,PROD)", "arrows": "to"}], "target": "urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)"};
+      const graph = {"nodes": [{"id": "urn:li:dataset:(urn:li:dataPlatform:demo,dashboard.risk_ops,PROD)", "label": "dashboard.risk_ops", "title": "<strong>urn:li:dataset:(urn:li:dataPlatform:demo,dashboard.risk_ops,PROD)</strong><br>HIGH: Dataset exceeded freshness SLA", "color": {"background": "#f97316", "border": "#0f172a"}, "font": {"color": "#f8fafc", "face": "Inter"}, "borderWidth": 1, "shape": "ellipse"}, {"id": "urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)", "label": "raw_transactions", "title": "<strong>urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)</strong><br>CRITICAL: PII flows into model lineage without an approved exception<br>HIGH: Heuristic PII column classification matched<br>HIGH: Upstream dataset is stale for its declared cadence<br>HIGH: Feature may use post-outcome information", "color": {"background": "#ef4444", "border": "#0f172a"}, "font": {"color": "#f8fafc", "face": "Inter"}, "borderWidth": 1, "shape": "ellipse"}, {"id": "urn:li:mlFeature:(user_risk_features,chargeback_resolved_at)", "label": "user_risk_features.chargeback_resolved_at", "title": "<strong>urn:li:mlFeature:(user_risk_features,chargeback_resolved_at)</strong><br>HIGH: Feature may use post-outcome information", "color": {"background": "#f97316", "border": "#0f172a"}, "font": {"color": "#f8fafc", "face": "Inter"}, "borderWidth": 1, "shape": "ellipse"}, {"id": "urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)", "label": "user_risk_features", "title": "<strong>urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)</strong><br>HIGH: Upstream schema changed after feature computation<br>CRITICAL: PII flows into model lineage without an approved exception<br>MEDIUM: Lineage entity has no registered owner", "color": {"background": "#ef4444", "border": "#0f172a"}, "font": {"color": "#f8fafc", "face": "Inter"}, "borderWidth": 1, "shape": "ellipse"}, {"id": "urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)", "label": "credit_risk_v3", "title": "<strong>urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)</strong><br>HIGH: Model performance regressed below baseline", "color": {"background": "#f97316", "border": "#f8fafc"}, "font": {"color": "#f8fafc", "face": "Inter"}, "borderWidth": 4, "shape": "box"}, {"id": "urn:li:mlModelDeployment:(urn:li:dataPlatform:demo,credit_risk_prod,PROD)", "label": "credit_risk_prod", "title": "<strong>urn:li:mlModelDeployment:(urn:li:dataPlatform:demo,credit_risk_prod,PROD)</strong><br>MEDIUM: Deployment config drift detected", "color": {"background": "#f59e0b", "border": "#0f172a"}, "font": {"color": "#f8fafc", "face": "Inter"}, "borderWidth": 1, "shape": "ellipse"}], "edges": [{"from": "urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)", "to": "urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)", "arrows": "to"}, {"from": "urn:li:mlFeature:(user_risk_features,chargeback_resolved_at)", "to": "urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)", "arrows": "to"}, {"from": "urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)", "to": "urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)", "arrows": "to"}, {"from": "urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)", "to": "urn:li:mlModelDeployment:(urn:li:dataPlatform:demo,credit_risk_prod,PROD)", "arrows": "to"}, {"from": "urn:li:mlModelDeployment:(urn:li:dataPlatform:demo,credit_risk_prod,PROD)", "to": "urn:li:dataset:(urn:li:dataPlatform:demo,dashboard.risk_ops,PROD)", "arrows": "to"}], "target": "urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)"};
       const container = document.getElementById("lineage-graph");
       if (typeof vis !== "undefined") {
         const data = {

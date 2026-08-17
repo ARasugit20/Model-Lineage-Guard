@@ -57,6 +57,12 @@ def demo_scan_context() -> dict[str, Any]:
                         "glossaryTerms": {"terms": [{"urn": "urn:li:glossaryTerm:PII"}]},
                     },
                     {
+                        "fieldPath": "customer_ssn",
+                        "nativeDataType": "string",
+                        "description": "Customer tax identifier",
+                        "sampleValues": ["123-45-6789"],
+                    },
+                    {
                         "fieldPath": "chargeback_resolved_at",
                         "nativeDataType": "timestamp",
                         "description": "Timestamp populated after chargeback outcome is resolved.",
@@ -127,7 +133,12 @@ def demo_scan_context() -> dict[str, Any]:
             },
             DASHBOARD_URN: {
                 "urn": DASHBOARD_URN,
-                "dataset": {"customProperties": {"mlguard.demo_node": "true"}},
+                "dataset": {
+                    "customProperties": {
+                        "mlguard.demo_node": "true",
+                        "mlguard.last_updated_at": "2026-06-01T00:00:00Z",
+                    }
+                },
                 "model": {},
                 "deployment": {},
                 "owners": ["urn:li:corpuser:risk-ops-owner"],

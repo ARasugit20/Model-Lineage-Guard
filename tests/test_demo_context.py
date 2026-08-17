@@ -10,7 +10,9 @@ def test_demo_context_triggers_all_core_checks() -> None:
     assert {finding.check_name for finding in findings} == {
         "schema_drift",
         "pii_exposure",
+        "pii_column_classification",
         "stale_dataset",
+        "freshness_sla",
         "missing_owner",
         "feature_leakage_risk",
         "model_performance_regression",

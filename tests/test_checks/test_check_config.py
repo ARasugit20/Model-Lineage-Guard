@@ -78,6 +78,17 @@ def test_run_checks_applies_severity_overrides() -> None:
     assert all(f.severity == Severity.CRITICAL for f in owner_findings)
 
 
+def test_load_check_config_parses_check_params(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path,
+        {"check_params": {"freshness_sla": {"max_age_hours": 48}}},
+    )
+
+    config = load_check_config(path, KNOWN_CHECK_NAMES)
+
+    assert config.check_params == {"freshness_sla": {"max_age_hours": 48}}
+
+
 def test_shipped_example_config_is_valid() -> None:
     example = Path(__file__).resolve().parents[2] / "config" / "checks.example.json"
 

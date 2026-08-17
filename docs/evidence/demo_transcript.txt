@@ -1,0 +1,63 @@
+=== Model Lineage Guard (~90s demo) ===
+
+$ mlguard demo-report --out /var/folders/td/7xcw9kks46jdz2b172tdbp140000gn/T/tmp.xy2VkPF0IL/demo --write-back dry-run
+Target: urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)
+Upstream edges: 3
+Downstream edges: 2
+Findings: 11
+  [high] Upstream schema changed after feature computation (schema_drift)
+  [critical] PII flows into model lineage without an approved exception (pii_exposure)
+  [critical] PII flows into model lineage without an approved exception (pii_exposure)
+  [high] Heuristic PII column classification matched (pii_column_classification)
+  [high] Upstream dataset is stale for its declared cadence (stale_dataset)
+  [high] Dataset exceeded freshness SLA (freshness_sla)
+  [medium] Lineage entity has no registered owner (missing_owner)
+  [high] Feature may use post-outcome information (feature_leakage_risk)
+  [high] Feature may use post-outcome information (feature_leakage_risk)
+  [high] Model performance regressed below baseline (model_performance_regression)
+  [medium] Deployment config drift detected (deployment_config_drift)
+JSON report: /var/folders/td/7xcw9kks46jdz2b172tdbp140000gn/T/tmp.xy2VkPF0IL/demo/report.json
+HTML report: /var/folders/td/7xcw9kks46jdz2b172tdbp140000gn/T/tmp.xy2VkPF0IL/demo/report.html
+PR comment: /var/folders/td/7xcw9kks46jdz2b172tdbp140000gn/T/tmp.xy2VkPF0IL/demo/pr_comment.md
+Write-back dry-run MCP JSON: /var/folders/td/7xcw9kks46jdz2b172tdbp140000gn/T/tmp.xy2VkPF0IL/demo/mcp_dryrun.json
+Write-back audit log: /var/folders/td/7xcw9kks46jdz2b172tdbp140000gn/T/tmp.xy2VkPF0IL/demo/writeback_audit.jsonl
+Human-review-only findings excluded from write-back:
+  pii_column_classification: Heuristic PII column classification matched
+  stale_dataset: Upstream dataset is stale for its declared cadence
+  freshness_sla: Dataset exceeded freshness SLA
+  feature_leakage_risk: Feature may use post-outcome information
+  feature_leakage_risk: Feature may use post-outcome information
+  model_performance_regression: Model performance regressed below baseline
+  deployment_config_drift: Deployment config drift detected
+
+$ mlguard demo-report --out /var/folders/td/7xcw9kks46jdz2b172tdbp140000gn/T/tmp.xy2VkPF0IL/gate --write-back dry-run --fail-on high
+Target: urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)
+Upstream edges: 3
+Downstream edges: 2
+Findings: 11
+  [high] Upstream schema changed after feature computation (schema_drift)
+  [critical] PII flows into model lineage without an approved exception (pii_exposure)
+  [critical] PII flows into model lineage without an approved exception (pii_exposure)
+  [high] Heuristic PII column classification matched (pii_column_classification)
+  [high] Upstream dataset is stale for its declared cadence (stale_dataset)
+  [high] Dataset exceeded freshness SLA (freshness_sla)
+  [medium] Lineage entity has no registered owner (missing_owner)
+  [high] Feature may use post-outcome information (feature_leakage_risk)
+  [high] Feature may use post-outcome information (feature_leakage_risk)
+  [high] Model performance regressed below baseline (model_performance_regression)
+  [medium] Deployment config drift detected (deployment_config_drift)
+JSON report: /var/folders/td/7xcw9kks46jdz2b172tdbp140000gn/T/tmp.xy2VkPF0IL/gate/report.json
+HTML report: /var/folders/td/7xcw9kks46jdz2b172tdbp140000gn/T/tmp.xy2VkPF0IL/gate/report.html
+PR comment: /var/folders/td/7xcw9kks46jdz2b172tdbp140000gn/T/tmp.xy2VkPF0IL/gate/pr_comment.md
+Write-back dry-run MCP JSON: /var/folders/td/7xcw9kks46jdz2b172tdbp140000gn/T/tmp.xy2VkPF0IL/gate/mcp_dryrun.json
+Write-back audit log: /var/folders/td/7xcw9kks46jdz2b172tdbp140000gn/T/tmp.xy2VkPF0IL/gate/writeback_audit.jsonl
+Human-review-only findings excluded from write-back:
+  pii_column_classification: Heuristic PII column classification matched
+  stale_dataset: Upstream dataset is stale for its declared cadence
+  freshness_sla: Dataset exceeded freshness SLA
+  feature_leakage_risk: Feature may use post-outcome information
+  feature_leakage_risk: Feature may use post-outcome information
+  model_performance_regression: Model performance regressed below baseline
+  deployment_config_drift: Deployment config drift detected
+Failing: 9 finding(s) at or above 'high' severity (exit code 3).
+Exit code: 3 (expected 3 for CI gate)

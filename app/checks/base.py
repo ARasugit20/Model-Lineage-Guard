@@ -81,3 +81,14 @@ def contains_token(value: Any, *tokens: str) -> bool:
     """Return whether a value's string form contains any token, case-insensitively."""
     lowered = str(value).lower()
     return any(token.lower() in lowered for token in tokens)
+
+
+def check_param(context: dict[str, Any], check_name: str, param: str, default: Any) -> Any:
+    """Return a per-check parameter from the optional check config payload."""
+    params = context.get("_check_params")
+    if not isinstance(params, dict):
+        return default
+    check_params = params.get(check_name)
+    if not isinstance(check_params, dict):
+        return default
+    return check_params.get(param, default)

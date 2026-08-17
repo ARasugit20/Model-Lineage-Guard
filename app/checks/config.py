@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from app.findings import Severity
 
@@ -15,10 +16,11 @@ class CheckConfig:
 
     disabled_checks: frozenset[str] = frozenset()
     severity_overrides: dict[str, Severity] = field(default_factory=dict)
+    check_params: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     @property
     def is_noop(self) -> bool:
-        return not self.disabled_checks and not self.severity_overrides
+        return not self.disabled_checks and not self.severity_overrides and not self.check_params
 
 
 def load_check_config(path: Path, known_checks: frozenset[str]) -> CheckConfig:
@@ -39,11 +41,11 @@ def load_check_config(path: Path, known_checks: frozenset[str]) -> CheckConfig:
     if not isinstance(payload, dict):
         raise ValueError(f"Check config must be a JSON object, got {type(payload).__name__}.")
 
-    unknown_keys = set(payload) - {"disabled", "severity_overrides"}
+    unknown_keys = set(payload) - {"disabled", "severity_overrides", "check_params"}
     if unknown_keys:
         raise ValueError(
             f"Unknown check config key(s): {', '.join(sorted(unknown_keys))}. "
-            "Expected 'disabled' and/or 'severity_overrides'."
+            "Expected 'disabled', 'severity_overrides', and/or 'check_params'."
         )
 
     disabled = payload.get("disabled", [])
@@ -65,9 +67,20 @@ def load_check_config(path: Path, known_checks: frozenset[str]) -> CheckConfig:
                 f"Invalid severity {severity!r} for check '{check_name}'. Valid: {valid}."
             ) from exc
 
+    check_params_raw = payload.get("check_params", {})
+    if not isinstance(check_params_raw, dict):
+        raise ValueError("'check_params' must be an object of check name -> parameter object.")
+    _reject_unknown_checks(check_params_raw, known_checks)
+    check_params: dict[str, dict[str, Any]] = {}
+    for check_name, params in check_params_raw.items():
+        if not isinstance(params, dict):
+            raise ValueError(f"'check_params.{check_name}' must be a JSON object.")
+        check_params[check_name] = params
+
     return CheckConfig(
         disabled_checks=frozenset(disabled),
         severity_overrides=overrides,
+        check_params=check_params,
     )
 
 

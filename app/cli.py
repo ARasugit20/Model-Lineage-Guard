@@ -86,7 +86,7 @@ def scan(
     write_back: Annotated[
         WriteBackMode,
         typer.Option("--write-back", help="DataHub write-back mode: off, dry-run, or apply."),
-    ] = WriteBackMode.OFF,
+    ] = WriteBackMode.DRY_RUN,
     confirm: Annotated[
         bool,
         typer.Option("--confirm", help="Required with --write-back apply."),
@@ -144,7 +144,7 @@ def scan_all(
     write_back: Annotated[
         WriteBackMode,
         typer.Option("--write-back", help="DataHub write-back mode: off, dry-run, or apply."),
-    ] = WriteBackMode.OFF,
+    ] = WriteBackMode.DRY_RUN,
     confirm: Annotated[
         bool,
         typer.Option("--confirm", help="Required with --write-back apply."),

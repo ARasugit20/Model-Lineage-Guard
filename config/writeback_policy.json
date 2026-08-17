@@ -29,6 +29,14 @@
     "deployment_config_drift": {
       "mode": "human_review_only",
       "tag": "risk:deployment-config-drift"
+    },
+    "freshness_sla": {
+      "mode": "human_review_only",
+      "tag": "risk:freshness-sla"
+    },
+    "pii_column_classification": {
+      "mode": "human_review_only",
+      "tag": "risk:pii-column-classification"
     }
   }
 }

@@ -2,5 +2,10 @@
   "disabled": ["deployment_config_drift"],
   "severity_overrides": {
     "missing_owner": "high"
+  },
+  "check_params": {
+    "freshness_sla": {
+      "max_age_hours": 168
+    }
   }
 }
