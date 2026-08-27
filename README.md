@@ -6,7 +6,9 @@ Model Lineage Guard is a DataHub-aware CLI agent that scans ML lineage for produ
 
 License: Apache-2.0. Hackathon: Build with DataHub Agent Hackathon, Agents That Do Real Work / Production ML Agents track. Status: feature-complete — nine risk checks, JSON/HTML/Markdown reports, safe write-back with dry-run and audit trail, a reusable `--fail-on` CI gate Action, and a fully offline demo path.
 
-**Demo video:** [~90-second walkthrough](docs/evidence/demo.mp4) (CLI scan, flagged PII column, `--fail-on high` gate blocking with exit code 3)
+**Demo video:** [~90-second walkthrough](docs/evidence/demo.mp4) (CLI scan, flagged PII column, `--fail-on high` gate blocking with exit code 3) | Demo script: [docs/demo-video-script.md](docs/demo-video-script.md) | Sample PR comment: [examples/pr_comment.md](examples/pr_comment.md)
+
+Metric: one offline scan of `credit_risk_v3` over the seeded demo lineage surfaces 11 findings (2 critical, 7 high, 2 medium) across 6 lineage entities and all 9 checks; `make demo-offline` completes in ~1.2s wall-clock locally.
 
 Tech stack: Python 3.11+, Typer, acryl-datahub, datahub-agent-context, Jinja2, vis-network, pytest, ruff, mypy.
 
@@ -43,6 +45,28 @@ flowchart LR
 | Deploy-config drift | `deployment_config_drift` | Deployment config differs from expected production settings |
 
 The **PII column classification** check is intentionally heuristic (regex on names like `email`, `ssn`, `phone`, plus sample-value patterns). It is a triage signal for data stewards, not an automated ML classifier — say that plainly in interviews.
+
+## Caught risk: before and after
+
+On the seeded demo lineage in [scripts/seed_demo_lineage.py](scripts/seed_demo_lineage.py) (and the matching offline context used by `make demo-offline`), the upstream facts already live in DataHub as separate aspects: a schema change timestamp on `raw_transactions`, PII tags on `email`, a heuristic PII column match, a stale refresh cadence, a freshness SLA breach on a downstream dashboard, an unowned feature table, a post-outcome column, a regressed model metric, and a deployment config mismatch. No single aspect expresses cross-entity risk — a scan of `credit_risk_v3` reports no consolidated risk signal until the agent correlates them.
+
+After one `mlguard scan` of `credit_risk_v3`, the agent correlates those facts across the lineage graph and reports 11 findings (see [examples/pr_comment.md](examples/pr_comment.md)):
+
+| Severity | Check | Entity | Finding |
+| --- | --- | --- | --- |
+| critical | pii_exposure | `urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)` | PII flows into model lineage without an approved exception |
+| critical | pii_exposure | `urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)` | PII flows into model lineage without an approved exception |
+| high | schema_drift | `urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)` | Upstream schema changed after feature computation |
+| high | pii_column_classification | `urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)` | Heuristic PII column classification matched |
+| high | stale_dataset | `urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)` | Upstream dataset is stale for its declared cadence |
+| high | freshness_sla | `urn:li:dataset:(urn:li:dataPlatform:demo,dashboard.risk_ops,PROD)` | Dataset exceeded freshness SLA |
+| high | feature_leakage_risk | `urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)` | Feature may use post-outcome information |
+| high | feature_leakage_risk | `urn:li:mlFeature:(user_risk_features,chargeback_resolved_at)` | Feature may use post-outcome information |
+| high | model_performance_regression | `urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)` | Model performance regressed below baseline |
+| medium | missing_owner | `urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)` | Lineage entity has no registered owner |
+| medium | deployment_config_drift | `urn:li:mlModelDeployment:(urn:li:dataPlatform:demo,credit_risk_prod,PROD)` | Deployment config drift detected |
+
+With `--fail-on high`, this same report exits 3 and can block a pull request. Dry-run write-back builds 4 audit-tag MCP payloads ([examples/mcp_dryrun.json](examples/mcp_dryrun.json)); the remaining 7 findings are withheld for human review by policy.
 
 ## Quickstart
 
