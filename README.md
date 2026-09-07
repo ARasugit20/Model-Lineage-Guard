@@ -66,14 +66,22 @@ The full demo artifact contains **11 findings** (2 critical, 7 high, 2 medium) a
 
 ### Offline demo (no Docker)
 
-Requires **Python 3.11+**. From a fresh clone:
+Requires **Python 3.11+**:
+
+```bash
+pip install model-lineage-guard
+mlguard demo-report --out out/demo --write-back dry-run
+open out/demo/report.html   # macOS; or open the file in your browser
+```
+
+To regenerate the committed examples from a clone:
 
 ```bash
 git clone https://github.com/ARasugit20/Model-Lineage-Guard.git
 cd Model-Lineage-Guard
 pip install -e .
 make demo-offline
-open examples/report.html   # macOS; or open the file in your browser
+open examples/report.html
 ```
 
 This regenerates [examples/report.html](examples/report.html) (11 findings on the seeded demo lineage), [examples/pr_comment.md](examples/pr_comment.md), and write-back preview artifacts. Pre-generated copies are also committed under `examples/` if you prefer to inspect without running anything.
@@ -98,9 +106,9 @@ make demo
 Manual live DataHub path:
 
 ```bash
-pip install acryl-datahub
+pip install acryl-datahub model-lineage-guard
 datahub docker quickstart
-pip install -e ".[dev]"
+pip install -e ".[dev]"   # contributors only: repo scripts and tests
 python3 scripts/seed_demo_lineage.py
 mlguard scan 'urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)' --out out/credit_risk_v3 --write-back dry-run
 ```
@@ -108,11 +116,11 @@ mlguard scan 'urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)' --o
 Offline artifact preview, useful when Docker is not available:
 
 ```bash
-pip install -e .
-make demo-offline
+pip install model-lineage-guard
+mlguard demo-report --out out/demo --write-back dry-run
 ```
 
-Then open [examples/report.html](examples/report.html).
+Then open `out/demo/report.html`. Pre-generated copies are in [examples/report.html](examples/report.html).
 
 ## Environment
 
@@ -259,12 +267,19 @@ tag is missing, the build fails.
 
 ## Packaging
 
-Build and install a wheel:
+Install from PyPI:
+
+```bash
+pip install model-lineage-guard
+mlguard --help
+```
+
+Build a wheel locally:
 
 ```bash
 python -m pip install build
 python -m build
-pip install dist/*.whl
+pip install dist/model_lineage_guard-*.whl
 mlguard --help
 ```
 
