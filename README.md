@@ -10,6 +10,8 @@ License: Apache-2.0. Hackathon: Build with DataHub Agent Hackathon, Agents That 
 
 Metric: one offline scan of `credit_risk_v3` over the seeded demo lineage surfaces 11 findings (2 critical, 7 high, 2 medium); `make demo-offline` measured **2.39s** wall-clock on MacBook Air, Apple M3 (8-core), 16 GB RAM.
 
+**Portfolio gap:** no demo GIF or animated screenshot loop yet — the MP4 walkthrough above is the only motion demo. A short GIF of the HTML lineage graph or `--fail-on high` exit would help profile pins and LinkedIn.
+
 Tech stack: Python 3.11+, Typer, acryl-datahub, datahub-agent-context, Jinja2, vis-network, pytest, ruff, mypy.
 
 ![Model Lineage Guard HTML report: severity-colored lineage graph and risk findings](docs/assets/report.png)
@@ -62,6 +64,22 @@ The full demo artifact contains **11 findings** (2 critical, 7 high, 2 medium) a
 
 ## Quickstart
 
+### Offline demo (no Docker)
+
+Requires **Python 3.11+**. From a fresh clone:
+
+```bash
+git clone https://github.com/ARasugit20/Model-Lineage-Guard.git
+cd Model-Lineage-Guard
+pip install -e .
+make demo-offline
+open examples/report.html   # macOS; or open the file in your browser
+```
+
+This regenerates [examples/report.html](examples/report.html) (11 findings on the seeded demo lineage), [examples/pr_comment.md](examples/pr_comment.md), and write-back preview artifacts. Pre-generated copies are also committed under `examples/` if you prefer to inspect without running anything.
+
+### Live demo (Docker)
+
 One-command live demo on a machine with Docker available:
 
 ```bash
@@ -90,8 +108,11 @@ mlguard scan 'urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)' --o
 Offline artifact preview, useful when Docker is not available:
 
 ```bash
+pip install -e .
 make demo-offline
 ```
+
+Then open [examples/report.html](examples/report.html).
 
 ## Environment
 
