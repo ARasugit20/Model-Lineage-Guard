@@ -5,20 +5,39 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "model-lineage-guard"
 version = "0.1.0"
-description = "A DataHub-aware agent that detects ML lineage risks and writes findings back to DataHub."
-readme = "README.md"
+description = "DataHub-aware CLI that scans ML lineage for production risks and writes policy-gated audit tags back."
+readme = { file = "README.md", content-type = "text/markdown" }
 requires-python = ">=3.11"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
 authors = [
-  { name = "Model Lineage Guard Contributors" }
+  { name = "Aditya Ranjan" },
+]
+keywords = ["datahub", "mlops", "lineage", "governance", "metadata"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 dependencies = [
-  "acryl-datahub>=0.14.0",
-  "datahub-agent-context>=0.1.0",
+  "acryl-datahub==1.6.0.6",
+  "datahub-agent-context==1.6.0.15",
   "jinja2>=3.1.0",
   "python-dotenv>=1.0.0",
   "typer>=0.12.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/ARasugit20/Model-Lineage-Guard"
+Repository = "https://github.com/ARasugit20/Model-Lineage-Guard"
+Issues = "https://github.com/ARasugit20/Model-Lineage-Guard/issues"
+Documentation = "https://github.com/ARasugit20/Model-Lineage-Guard#readme"
 
 [project.optional-dependencies]
 dev = [
@@ -26,16 +45,15 @@ dev = [
   "pytest>=8.2.0",
   "ruff>=0.5.0",
   "types-requests>=2.31",
+  "build>=1.2.0",
+  "twine>=5.1.0",
 ]
 
 [project.scripts]
-mlguard = "mlguard_entrypoint:app"
+mlguard = "app.cli:app"
 
 [tool.setuptools.packages.find]
 include = ["app*"]
-
-[tool.setuptools]
-py-modules = ["mlguard_entrypoint"]
 
 [tool.setuptools.package-data]
 app = ["templates/*.j2"]

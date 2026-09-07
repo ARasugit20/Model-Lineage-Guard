@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0 — 2026-09-07
+
+- First PyPI release (`pip install model-lineage-guard`).
+- Console entry point `mlguard` wired directly to `app.cli:app`.
+- Pinned `acryl-datahub==1.6.0.6` and `datahub-agent-context==1.6.0.15`.
+- PyPI metadata: Trove classifiers, project URLs, README as package description.
+
 ## Hackathon Build-Out
 
 - Added CI with Ruff, mypy, and pytest.
