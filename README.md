@@ -4,11 +4,13 @@
 
 Model Lineage Guard is a DataHub-aware CLI agent that scans ML lineage for production risks that usually hide between datasets, feature tables, models, and deployments: **schema-hash drift**, PII exposure, heuristic PII column classification, stale upstream data, freshness SLA breaches, missing ownership, feature leakage, model performance regression, and deployment config drift. It reads DataHub metadata, produces JSON/HTML/Markdown reports, and can write safe audit tags back to DataHub through MetadataChangeProposals.
 
-License: Apache-2.0. Hackathon: Build with DataHub Agent Hackathon, Agents That Do Real Work / Production ML Agents track. Status: feature-complete — nine risk checks, JSON/HTML/Markdown reports, safe write-back with dry-run and audit trail, a reusable `--fail-on` CI gate Action, and a fully offline demo path.
+License: Apache-2.0. Hackathon: Build with DataHub Agent Hackathon, Agents That Do Real Work / Production ML Agents track. Status: feature-complete on the seeded demo and CI DataHub instances — nine risk checks ([app/checks/__init__.py](app/checks/__init__.py)), JSON/HTML/Markdown reports ([app/report.py](app/report.py)), dry-run/apply write-back with audit log ([app/writeback.py](app/writeback.py)), a reusable `--fail-on` CI gate Action ([.github/actions/lineage-guard-gate/action.yml](.github/actions/lineage-guard-gate/action.yml)), and a CI job that boots real DataHub, applies write-back, and reads tags back ([.github/workflows/ci.yml](.github/workflows/ci.yml), [scripts/verify_writeback.py](scripts/verify_writeback.py)).
 
-**Demo video:** [~90-second walkthrough](docs/evidence/demo.mp4) (CLI scan, flagged PII column, `--fail-on high` gate blocking with exit code 3) | Demo script: [docs/demo-video-script.md](docs/demo-video-script.md) | Sample PR comment: [examples/pr_comment.md](examples/pr_comment.md)
+**Demo video:** [~90-second walkthrough](docs/evidence/demo.mp4) (CLI scan, flagged PII column, `--fail-on high` gate blocking with exit code 3) | Demo script: [docs/demo-video-script.md](docs/demo-video-script.md) | Sample PR comment: [examples/pr_comment.md](examples/pr_comment.md) | HTML report: [examples/report.html](examples/report.html)
 
-Metric: one offline scan of `credit_risk_v3` over the seeded demo lineage surfaces 11 findings (2 critical, 7 high, 2 medium) across 6 lineage entities and all 9 checks; `make demo-offline` completes in ~1.2s wall-clock locally.
+Metric: one offline scan of `credit_risk_v3` over the seeded demo lineage surfaces 11 findings (2 critical, 7 high, 2 medium); `make demo-offline` measured **2.39s** wall-clock on MacBook Air, Apple M3 (8-core), 16 GB RAM.
+
+**Portfolio gap:** no demo GIF or animated screenshot loop yet — the MP4 walkthrough above is the only motion demo. A short GIF of the HTML lineage graph or `--fail-on high` exit would help profile pins and LinkedIn.
 
 Tech stack: Python 3.11+, Typer, acryl-datahub, datahub-agent-context, Jinja2, vis-network, pytest, ruff, mypy.
 
@@ -48,27 +50,35 @@ The **PII column classification** check is intentionally heuristic (regex on nam
 
 ## Caught risk: before and after
 
-On the seeded demo lineage in [scripts/seed_demo_lineage.py](scripts/seed_demo_lineage.py) (and the matching offline context used by `make demo-offline`), the upstream facts already live in DataHub as separate aspects: a schema change timestamp on `raw_transactions`, PII tags on `email`, a heuristic PII column match, a stale refresh cadence, a freshness SLA breach on a downstream dashboard, an unowned feature table, a post-outcome column, a regressed model metric, and a deployment config mismatch. No single aspect expresses cross-entity risk — a scan of `credit_risk_v3` reports no consolidated risk signal until the agent correlates them.
+On the seeded demo lineage written by [scripts/seed_demo_lineage.py](scripts/seed_demo_lineage.py) (and the matching offline context used by `make demo-offline`), individual facts already live in DataHub as separate aspects — PII tags on `raw_transactions.email`, an unapproved PII flag on `user_risk_features`, and a post-outcome column `chargeback_resolved_at`. Nothing connects them into one risk signal until the agent scans the lineage graph.
 
-After one `mlguard scan` of `credit_risk_v3`, the agent correlates those facts across the lineage graph and reports 11 findings (see [examples/pr_comment.md](examples/pr_comment.md)):
+After one `mlguard scan` of `credit_risk_v3`, three representative findings from the generated [examples/pr_comment.md](examples/pr_comment.md) artifact:
 
 | Severity | Check | Entity | Finding |
 | --- | --- | --- | --- |
 | critical | pii_exposure | `urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)` | PII flows into model lineage without an approved exception |
 | critical | pii_exposure | `urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)` | PII flows into model lineage without an approved exception |
-| high | schema_drift | `urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)` | Upstream schema changed after feature computation |
-| high | pii_column_classification | `urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)` | Heuristic PII column classification matched |
-| high | stale_dataset | `urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)` | Upstream dataset is stale for its declared cadence |
-| high | freshness_sla | `urn:li:dataset:(urn:li:dataPlatform:demo,dashboard.risk_ops,PROD)` | Dataset exceeded freshness SLA |
-| high | feature_leakage_risk | `urn:li:dataset:(urn:li:dataPlatform:demo,raw_transactions,PROD)` | Feature may use post-outcome information |
 | high | feature_leakage_risk | `urn:li:mlFeature:(user_risk_features,chargeback_resolved_at)` | Feature may use post-outcome information |
-| high | model_performance_regression | `urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)` | Model performance regressed below baseline |
-| medium | missing_owner | `urn:li:mlFeatureTable:(urn:li:dataPlatform:demo,user_risk_features)` | Lineage entity has no registered owner |
-| medium | deployment_config_drift | `urn:li:mlModelDeployment:(urn:li:dataPlatform:demo,credit_risk_prod,PROD)` | Deployment config drift detected |
 
-With `--fail-on high`, this same report exits 3 and can block a pull request. Dry-run write-back builds 4 audit-tag MCP payloads ([examples/mcp_dryrun.json](examples/mcp_dryrun.json)); the remaining 7 findings are withheld for human review by policy.
+The full demo artifact contains **11 findings** (2 critical, 7 high, 2 medium) across the seeded lineage. With `--fail-on high`, the same scan exits **3** ([app/cli.py](app/cli.py)), which the reusable gate Action verifies ([.github/actions/lineage-guard-gate/action.yml](.github/actions/lineage-guard-gate/action.yml)). Dry-run write-back builds 4 audit-tag MCP payloads ([examples/mcp_dryrun.json](examples/mcp_dryrun.json)); the remaining 7 findings are withheld for human review by policy ([config/writeback_policy.json](config/writeback_policy.json)).
 
 ## Quickstart
+
+### Offline demo (no Docker)
+
+Requires **Python 3.11+**. From a fresh clone:
+
+```bash
+git clone https://github.com/ARasugit20/Model-Lineage-Guard.git
+cd Model-Lineage-Guard
+pip install -e .
+make demo-offline
+open examples/report.html   # macOS; or open the file in your browser
+```
+
+This regenerates [examples/report.html](examples/report.html) (11 findings on the seeded demo lineage), [examples/pr_comment.md](examples/pr_comment.md), and write-back preview artifacts. Pre-generated copies are also committed under `examples/` if you prefer to inspect without running anything.
+
+### Live demo (Docker)
 
 One-command live demo on a machine with Docker available:
 
@@ -98,8 +108,11 @@ mlguard scan 'urn:li:mlModel:(urn:li:dataPlatform:demo,credit_risk_v3,PROD)' --o
 Offline artifact preview, useful when Docker is not available:
 
 ```bash
+pip install -e .
 make demo-offline
 ```
+
+Then open [examples/report.html](examples/report.html).
 
 ## Environment
 
